@@ -77,7 +77,7 @@
         }
     </style>
 </head>
-<body class="text-slate-800 antialiased min-h-screen flex" x-data="{ sidebarOpen: false, profileModalOpen: false, showProfilePassword: false }">
+<body class="text-slate-800 antialiased min-h-screen flex" x-data="{ sidebarOpen: false, profileModalOpen: false, showProfilePassword: false, mobileMenuOpen: false }">
 
     <!-- Top-edge instant navigation progress indicator -->
     <div id="top-progress-bar"></div>
@@ -314,9 +314,9 @@
                 
                 @if(!auth()->user()->isTeknisi())
                 <!-- Quick WhatsApp Due Reminders Button -->
-                <a href="{{ route('invoices.reminders') }}" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 transition-all shadow-xs">
+                <a href="{{ route('invoices.reminders') }}" class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 transition-all shadow-xs" title="Chat Tagihan Hari Ini">
                     <i data-lucide="message-circle" class="w-4 h-4 text-emerald-600"></i>
-                    <span>Chat Tagihan Hari Ini</span>
+                    <span class="hidden sm:inline">Chat Tagihan Hari Ini</span>
                     @if(($sidebarCounts['due_count'] ?? 0) > 0)
                         <span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">{{ $sidebarCounts['due_count'] }}</span>
                     @endif
@@ -356,7 +356,7 @@
         </header>
 
         <!-- Main Body Wrapper -->
-        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto relative z-30">
+        <main class="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto relative z-30 pb-24 sm:pb-28 lg:pb-8">
             
             <!-- Alert Messages -->
             @if(session('success'))
@@ -435,6 +435,328 @@
             </div>
         </footer>
 
+    </div>
+
+    <!-- MOBILE BOTTOM NAVIGATION DOCK (ALA BRIMO / MOBILE BANKING APPS) -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]"
+         style="padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));">
+        
+        <div class="grid grid-cols-5 h-16 items-center px-1 max-w-md mx-auto">
+            
+            <!-- 1. Beranda / Home -->
+            @if(!auth()->user()->isTeknisi())
+            <a href="{{ route('dashboard') }}" 
+               class="flex flex-col items-center justify-center gap-1 py-1 transition-all group {{ request()->routeIs('dashboard') ? 'text-brand-blue font-extrabold' : 'text-slate-400 font-medium hover:text-slate-600' }}">
+                <div class="relative flex items-center justify-center">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5 transition-transform group-active:scale-90 {{ request()->routeIs('dashboard') ? 'stroke-[2.5]' : '' }}"></i>
+                    @if(request()->routeIs('dashboard'))
+                        <span class="absolute -top-1 w-1.5 h-1.5 rounded-full bg-brand-blue"></span>
+                    @endif
+                </div>
+                <span class="text-[10px] tracking-tight truncate">Beranda</span>
+            </a>
+            @else
+            <a href="{{ route('maps.index') }}" 
+               class="flex flex-col items-center justify-center gap-1 py-1 transition-all group {{ request()->routeIs('maps.*') ? 'text-brand-blue font-extrabold' : 'text-slate-400 font-medium hover:text-slate-600' }}">
+                <div class="relative flex items-center justify-center">
+                    <i data-lucide="map-pinned" class="w-5 h-5 transition-transform group-active:scale-90 {{ request()->routeIs('maps.*') ? 'stroke-[2.5]' : '' }}"></i>
+                    @if(request()->routeIs('maps.*'))
+                        <span class="absolute -top-1 w-1.5 h-1.5 rounded-full bg-brand-blue"></span>
+                    @endif
+                </div>
+                <span class="text-[10px] tracking-tight truncate">Peta</span>
+            </a>
+            @endif
+
+            <!-- 2. Data Pelanggan -->
+            <a href="{{ route('customers.index') }}" 
+               class="flex flex-col items-center justify-center gap-1 py-1 transition-all group {{ request()->routeIs('customers.*') && !request()->routeIs('customers.create') ? 'text-brand-blue font-extrabold' : 'text-slate-400 font-medium hover:text-slate-600' }}">
+                <div class="relative flex items-center justify-center">
+                    <i data-lucide="users" class="w-5 h-5 transition-transform group-active:scale-90 {{ request()->routeIs('customers.*') && !request()->routeIs('customers.create') ? 'stroke-[2.5]' : '' }}"></i>
+                    @if(request()->routeIs('customers.*') && !request()->routeIs('customers.create'))
+                        <span class="absolute -top-1 w-1.5 h-1.5 rounded-full bg-brand-blue"></span>
+                    @endif
+                </div>
+                <span class="text-[10px] tracking-tight truncate">Pelanggan</span>
+            </a>
+
+            <!-- 3. Center Highlight Button: Tagihan (Owner/Admin) / Pasang Baru (Teknisi) -->
+            @if(!auth()->user()->isTeknisi())
+            <a href="{{ route('invoices.index') }}" 
+               class="flex flex-col items-center justify-center gap-1 py-1 transition-all group relative {{ request()->routeIs('invoices.*') ? 'text-brand-blue font-extrabold' : 'text-slate-400 font-medium hover:text-slate-600' }}">
+                <div class="relative flex items-center justify-center">
+                    <div class="{{ request()->routeIs('invoices.*') ? 'bg-blue-50 text-brand-blue rounded-xl p-1' : '' }}">
+                        <i data-lucide="receipt" class="w-5 h-5 transition-transform group-active:scale-90 {{ request()->routeIs('invoices.*') ? 'stroke-[2.5]' : '' }}"></i>
+                    </div>
+                    @if(($sidebarCounts['unpaid_month'] ?? 0) > 0 || ($sidebarCounts['due_count'] ?? 0) > 0)
+                        <span class="absolute -top-1 -right-2 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[9px] font-black shadow-xs animate-pulse">
+                            {{ ($sidebarCounts['due_count'] ?? 0) > 0 ? $sidebarCounts['due_count'] : $sidebarCounts['unpaid_month'] }}
+                        </span>
+                    @endif
+                </div>
+                <span class="text-[10px] tracking-tight truncate">Tagihan</span>
+            </a>
+            @else
+            <a href="{{ route('customers.create') }}" 
+               class="flex flex-col items-center justify-center gap-0.5 py-1 transition-all group {{ request()->routeIs('customers.create') ? 'text-brand-blue font-extrabold' : 'text-slate-600 font-medium hover:text-slate-800' }}">
+                <div class="relative flex items-center justify-center -mt-2">
+                    <div class="w-9 h-9 rounded-2xl bg-brand-blue text-white flex items-center justify-center shadow-md shadow-blue-500/30 group-active:scale-95 transition">
+                        <i data-lucide="plus" class="w-5 h-5 stroke-[3]"></i>
+                    </div>
+                </div>
+                <span class="text-[10px] tracking-tight truncate font-bold text-brand-blue">Pasang</span>
+            </a>
+            @endif
+
+            <!-- 4. Peta Jaringan (Untuk Owner/Admin) / Akun PPPoE (Untuk Teknisi) -->
+            @if(!auth()->user()->isTeknisi())
+            <a href="{{ route('maps.index') }}" 
+               class="flex flex-col items-center justify-center gap-1 py-1 transition-all group {{ request()->routeIs('maps.*') ? 'text-brand-blue font-extrabold' : 'text-slate-400 font-medium hover:text-slate-600' }}">
+                <div class="relative flex items-center justify-center">
+                    <i data-lucide="map-pinned" class="w-5 h-5 transition-transform group-active:scale-90 {{ request()->routeIs('maps.*') ? 'stroke-[2.5]' : '' }}"></i>
+                    @if(request()->routeIs('maps.*'))
+                        <span class="absolute -top-1 w-1.5 h-1.5 rounded-full bg-brand-blue"></span>
+                    @endif
+                </div>
+                <span class="text-[10px] tracking-tight truncate">Peta</span>
+            </a>
+            @else
+            <a href="{{ route('pppoe.index') }}" 
+               class="flex flex-col items-center justify-center gap-1 py-1 transition-all group {{ request()->routeIs('pppoe.*') ? 'text-brand-blue font-extrabold' : 'text-slate-400 font-medium hover:text-slate-600' }}">
+                <div class="relative flex items-center justify-center">
+                    <i data-lucide="key-round" class="w-5 h-5 transition-transform group-active:scale-90 {{ request()->routeIs('pppoe.*') ? 'stroke-[2.5]' : '' }}"></i>
+                    @if(request()->routeIs('pppoe.*'))
+                        <span class="absolute -top-1 w-1.5 h-1.5 rounded-full bg-brand-blue"></span>
+                    @endif
+                </div>
+                <span class="text-[10px] tracking-tight truncate">PPPoE</span>
+            </a>
+            @endif
+
+            <!-- 5. Menu Lainnya (Buka Bottom Sheet Ala BRImo) -->
+            <button type="button" 
+                    @click="mobileMenuOpen = true; if(window.lucide) setTimeout(() => window.lucide.createIcons(), 50);"
+                    class="flex flex-col items-center justify-center gap-1 py-1 transition-all group text-slate-400 font-medium hover:text-slate-600 active:scale-90">
+                <div class="relative flex items-center justify-center">
+                    <i data-lucide="grid-2x2" class="w-5 h-5 transition-transform"></i>
+                </div>
+                <span class="text-[10px] tracking-tight truncate">Menu</span>
+            </button>
+
+        </div>
+    </nav>
+
+    <!-- MOBILE BOTTOM SHEET MODAL: SEMUA MENU & LAYANAN (ALA BRIMO / SUPERAPP) -->
+    <div x-show="mobileMenuOpen" x-cloak 
+         class="fixed inset-0 z-50 lg:hidden overflow-hidden flex flex-col justify-end"
+         role="dialog" aria-modal="true">
+        
+        <!-- Backdrop -->
+        <div x-show="mobileMenuOpen" 
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0"
+             x-transition:enter-end="opacity-100"
+             x-transition:leave="transition ease-in duration-150"
+             x-transition:leave-start="opacity-100"
+             x-transition:leave-end="opacity-0"
+             @click="mobileMenuOpen = false" 
+             class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs"></div>
+
+        <!-- Sheet Body (Slides up from bottom) -->
+        <div x-show="mobileMenuOpen"
+             x-transition:enter="transition ease-out duration-250"
+             x-transition:enter-start="translate-y-full"
+             x-transition:enter-end="translate-y-0"
+             x-transition:leave="transition ease-in duration-200"
+             x-transition:leave-start="translate-y-0"
+             x-transition:leave-end="translate-y-full"
+             @click.away="mobileMenuOpen = false"
+             class="relative bg-white rounded-t-3xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border-t border-slate-100 z-10"
+             style="padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));">
+            
+            <!-- Drag Handle Pill -->
+            <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto my-3 shrink-0"></div>
+
+            <!-- Sheet Header -->
+            <div class="flex items-center justify-between px-5 pb-3 border-b border-slate-100 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-blue-50 text-brand-blue flex items-center justify-center font-bold text-sm">
+                        <i data-lucide="layers" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-sm text-slate-900 leading-tight">Semua Menu & Layanan</h3>
+                        <p class="text-[11px] text-slate-400">Pusat Navigasi Lengkap Hokigo WiFi</p>
+                    </div>
+                </div>
+                <button type="button" @click="mobileMenuOpen = false" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Sheet Content (Scrollable) -->
+            <div class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+                
+                <!-- User Profile Mini Banner -->
+                <div class="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-brand-blue text-white flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
+                            @if(auth()->user()->avatar)
+                                <img src="{{ auth()->user()->avatar }}" alt="{{ auth()->user()->name }}" class="w-full h-full object-cover">
+                            @else
+                                {{ substr(auth()->user()->name, 0, 1) }}
+                            @endif
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-slate-900 truncate">{{ auth()->user()->name }}</div>
+                            <div class="text-[11px] text-slate-500 capitalize flex items-center gap-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                <span>{{ auth()->user()->role }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" @click="mobileMenuOpen = false; profileModalOpen = true;"
+                            class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-[11px] shadow-xs hover:bg-slate-50 shrink-0">
+                        Edit Profil
+                    </button>
+                </div>
+
+                <!-- 1. Menu Operasional Lapangan & Jaringan -->
+                <div class="space-y-2">
+                    <div class="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider px-1">Operasional & Jaringan</div>
+                    <div class="grid grid-cols-4 gap-2 text-center">
+                        
+                        @if(!auth()->user()->isTeknisi())
+                        <a href="{{ route('dashboard') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-blue-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-blue-100 text-brand-blue flex items-center justify-center">
+                                <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-brand-blue truncate w-full">Beranda</span>
+                        </a>
+                        @endif
+
+                        <a href="{{ route('customers.index') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-blue-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
+                                <i data-lucide="users" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-blue-700 truncate w-full">Pelanggan</span>
+                        </a>
+
+                        <a href="{{ route('customers.create') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-emerald-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                                <i data-lucide="user-plus" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-emerald-700 truncate w-full">Pasang Baru</span>
+                        </a>
+
+                        <a href="{{ route('maps.index') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-cyan-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center">
+                                <i data-lucide="map-pinned" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-cyan-700 truncate w-full">Peta & ODP</span>
+                        </a>
+
+                        <a href="{{ route('pppoe.index') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-indigo-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                                <i data-lucide="key-round" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-indigo-700 truncate w-full">Akun PPPoE</span>
+                        </a>
+
+                        <a href="{{ route('villages.index') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-blue-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
+                                <i data-lucide="map-pin" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-blue-700 truncate w-full">Kelompok Desa</span>
+                        </a>
+
+                    </div>
+                </div>
+
+                @if(!auth()->user()->isTeknisi())
+                <!-- 2. Menu Penagihan & Finansial -->
+                <div class="space-y-2">
+                    <div class="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider px-1">Tagihan & Bisnis</div>
+                    <div class="grid grid-cols-4 gap-2 text-center">
+                        
+                        <a href="{{ route('invoices.index') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-amber-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                                <i data-lucide="receipt" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-amber-700 truncate w-full">Tagihan WiFi</span>
+                        </a>
+
+                        <a href="{{ route('invoices.reminders') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-rose-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group relative">
+                            <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center relative">
+                                <i data-lucide="message-circle" class="w-5 h-5"></i>
+                                @if(($sidebarCounts['due_count'] ?? 0) > 0)
+                                    <span class="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[8px] font-black">
+                                        {{ $sidebarCounts['due_count'] }}
+                                    </span>
+                                @endif
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-rose-700 truncate w-full">WA Tagihan</span>
+                        </a>
+
+                        <a href="{{ route('broadcast.index') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-indigo-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                                <i data-lucide="radio" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-indigo-700 truncate w-full">Broadcast WA</span>
+                        </a>
+
+                        <a href="{{ route('vouchers.index') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-purple-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
+                                <i data-lucide="ticket" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-purple-700 truncate w-full">Voucher Hotspot</span>
+                        </a>
+
+                        <a href="{{ route('finance.index') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-emerald-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                                <i data-lucide="wallet" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-emerald-700 truncate w-full">Data Keuangan</span>
+                        </a>
+
+                        <a href="{{ route('packages.index') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-blue-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
+                                <i data-lucide="wifi" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-blue-700 truncate w-full">Paket Internet</span>
+                        </a>
+
+                        <a href="{{ route('settings.index') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center">
+                                <i data-lucide="settings" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 truncate w-full">Pengaturan</span>
+                        </a>
+
+                        <a href="{{ route('backup.index') }}" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-emerald-50 flex flex-col items-center gap-1.5 border border-slate-100 transition group">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                                <i data-lucide="database-backup" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-700 group-hover:text-emerald-700 truncate w-full">Backup Data</span>
+                        </a>
+
+                    </div>
+                </div>
+                @endif
+
+                <!-- Logout Button in Sheet -->
+                <div class="pt-2">
+                    <form action="{{ route('logout') }}" method="POST">
+                        @csrf
+                        <button type="submit" class="w-full py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition flex items-center justify-center gap-2">
+                            <i data-lucide="log-out" class="w-4 h-4 text-rose-600"></i>
+                            <span>Keluar dari Akun (Logout)</span>
+                        </button>
+                    </form>
+                </div>
+
+            </div>
+
+        </div>
     </div>
 
     @auth

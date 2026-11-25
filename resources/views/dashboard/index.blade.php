@@ -4,10 +4,198 @@
 @section('header_title', 'Dashboard Bisnis & Operasional')
 
 @section('content')
-<div class="space-y-8">
+<div class="space-y-6 sm:space-y-8">
 
-    <!-- 1. Top Quick Action Banner -->
-    <div class="bg-gradient-to-r from-brand-dark via-slate-900 to-brand-blue rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+    <!-- ======================================================== -->
+    <!-- 1. MOBILE ONLY DASHBOARD (ALA BRIMO / FINTECH MOBILE APP) -->
+    <!-- ======================================================== -->
+    <div class="block lg:hidden space-y-4 -mt-1">
+        
+        <!-- 1.1. BRImo Header: Profile & Notification -->
+        <div class="flex items-center justify-between px-1">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-blue to-indigo-600 text-white flex items-center justify-center font-extrabold text-base shadow-md shadow-blue-500/20 overflow-hidden border-2 border-white shrink-0">
+                    @if(auth()->user()->avatar)
+                        <img src="{{ auth()->user()->avatar }}" alt="{{ auth()->user()->name }}" class="w-full h-full object-cover">
+                    @else
+                        {{ substr(auth()->user()->name, 0, 1) }}
+                    @endif
+                </div>
+                <div class="min-w-0">
+                    <div class="text-[11px] text-slate-500 font-medium">Selamat Datang 👋</div>
+                    <div class="text-base font-extrabold text-slate-900 tracking-tight leading-tight flex items-center gap-1.5 truncate">
+                        <span class="truncate">{{ auth()->user()->name }}</span>
+                        <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-blue-50 text-brand-blue border border-blue-200 shrink-0">
+                            {{ auth()->user()->role }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick WhatsApp Reminder Badge -->
+            <a href="{{ route('invoices.reminders') }}" class="relative p-2.5 rounded-2xl bg-white border border-slate-200 text-slate-700 shadow-xs active:scale-95 transition shrink-0" title="Jatuh Tempo">
+                <i data-lucide="bell" class="w-5 h-5 text-slate-600"></i>
+                @if($overdueCount > 0)
+                    <span class="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-black animate-pulse">
+                        {{ $overdueCount }}
+                    </span>
+                @endif
+            </a>
+        </div>
+
+        <!-- 1.2. BRImo Wallet / Rekening Card (ATM / Fintech style) -->
+        <div class="relative bg-gradient-to-br from-blue-700 via-indigo-800 to-slate-950 rounded-3xl p-5 text-white shadow-xl shadow-blue-900/25 overflow-hidden">
+            <!-- Decorative Card Background Circles -->
+            <div class="absolute -right-8 -bottom-8 w-44 h-44 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+            <div class="absolute -left-6 -top-6 w-32 h-32 bg-blue-400/20 rounded-full blur-lg pointer-events-none"></div>
+
+            <div class="relative z-10 space-y-3">
+                <div class="flex items-center justify-between text-xs text-blue-200">
+                    <span class="flex items-center gap-1.5 font-bold tracking-wide uppercase text-[10px]">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        Hokigo Saldo &bull; {{ $periodDate->translatedFormat('F Y') }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full bg-white/15 backdrop-blur-md text-[10px] font-semibold text-white truncate max-w-[120px]">
+                        {{ $selectedVillage ? $selectedVillage->name : 'Semua Desa' }}
+                    </span>
+                </div>
+
+                <div>
+                    <div class="text-[11px] text-blue-200 font-medium">Total Omzet Bulan Ini</div>
+                    <div class="text-2xl sm:text-3xl font-black tracking-tight text-white mt-0.5">
+                        Rp {{ number_format($omzetBulanIni, 0, ',', '.') }}
+                    </div>
+                </div>
+
+                <!-- Sub-stats Inside Card (Laba Bersih & Belum Bayar) -->
+                <div class="grid grid-cols-2 gap-2 pt-3 border-t border-white/15 text-xs">
+                    <div class="bg-white/10 backdrop-blur-md rounded-xl p-2.5 border border-white/10">
+                        <div class="text-[10px] text-blue-200 font-medium">Laba Bersih</div>
+                        <div class="font-extrabold text-sm text-emerald-300 truncate">
+                            Rp {{ number_format($labaBersihBulanIni, 0, ',', '.') }}
+                        </div>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-md rounded-xl p-2.5 border border-white/10">
+                        <div class="text-[10px] text-blue-200 font-medium">Piutang / Belum Bayar</div>
+                        <div class="font-extrabold text-sm text-amber-300 truncate">
+                            Rp {{ number_format($tagihanBelumBayarNominal, 0, ',', '.') }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1.3. Signature BRImo 8-Icon Grid (Menu Utama Cepat Mobile) -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3">
+            <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Menu Layanan Cepat</span>
+                <span class="text-[10px] text-slate-400 font-semibold">Sekali klik</span>
+            </div>
+
+            <div class="grid grid-cols-4 gap-y-4 gap-x-2 text-center">
+                <!-- 1. Pelanggan -->
+                <a href="{{ route('customers.index') }}" class="group flex flex-col items-center gap-1.5 active:scale-95 transition">
+                    <div class="w-13 h-13 rounded-2xl bg-blue-50 text-brand-blue flex items-center justify-center border border-blue-100 shadow-xs group-hover:bg-blue-600 group-hover:text-white transition">
+                        <i data-lucide="users" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-700 leading-tight truncate w-full">Pelanggan</span>
+                </a>
+
+                <!-- 2. Pasang Baru -->
+                <a href="{{ route('customers.create') }}" class="group flex flex-col items-center gap-1.5 active:scale-95 transition">
+                    <div class="w-13 h-13 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shadow-xs group-hover:bg-emerald-600 group-hover:text-white transition">
+                        <i data-lucide="user-plus" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-700 leading-tight truncate w-full">Pasang Baru</span>
+                </a>
+
+                <!-- 3. Tagihan WiFi -->
+                <a href="{{ route('invoices.index') }}" class="group flex flex-col items-center gap-1.5 active:scale-95 transition">
+                    <div class="w-13 h-13 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 shadow-xs group-hover:bg-amber-600 group-hover:text-white transition">
+                        <i data-lucide="receipt" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-700 leading-tight truncate w-full">Tagihan</span>
+                </a>
+
+                <!-- 4. Peta FO & ODP -->
+                <a href="{{ route('maps.index') }}" class="group flex flex-col items-center gap-1.5 active:scale-95 transition">
+                    <div class="w-13 h-13 rounded-2xl bg-cyan-50 text-cyan-600 flex items-center justify-center border border-cyan-100 shadow-xs group-hover:bg-cyan-600 group-hover:text-white transition">
+                        <i data-lucide="map-pinned" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-700 leading-tight truncate w-full">Peta FO</span>
+                </a>
+
+                <!-- 5. WA Jatuh Tempo -->
+                <a href="{{ route('invoices.reminders') }}" class="group flex flex-col items-center gap-1.5 active:scale-95 transition relative">
+                    <div class="w-13 h-13 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-100 shadow-xs group-hover:bg-rose-600 group-hover:text-white transition relative">
+                        <i data-lucide="message-circle" class="w-6 h-6"></i>
+                        @if($overdueCount > 0)
+                            <span class="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[9px] font-black">
+                                {{ $overdueCount }}
+                            </span>
+                        @endif
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-700 leading-tight truncate w-full">WA Tagihan</span>
+                </a>
+
+                <!-- 6. Akun PPPoE -->
+                <a href="{{ route('pppoe.index') }}" class="group flex flex-col items-center gap-1.5 active:scale-95 transition">
+                    <div class="w-13 h-13 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100 shadow-xs group-hover:bg-indigo-600 group-hover:text-white transition">
+                        <i data-lucide="key-round" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-700 leading-tight truncate w-full">Akun PPPoE</span>
+                </a>
+
+                <!-- 7. Voucher Hotspot -->
+                <a href="{{ route('vouchers.index') }}" class="group flex flex-col items-center gap-1.5 active:scale-95 transition">
+                    <div class="w-13 h-13 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-100 shadow-xs group-hover:bg-purple-600 group-hover:text-white transition">
+                        <i data-lucide="ticket" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-700 leading-tight truncate w-full">Voucher</span>
+                </a>
+
+                <!-- 8. Keuangan & Omzet -->
+                <a href="{{ route('finance.index') }}" class="group flex flex-col items-center gap-1.5 active:scale-95 transition">
+                    <div class="w-13 h-13 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center border border-teal-100 shadow-xs group-hover:bg-teal-600 group-hover:text-white transition">
+                        <i data-lucide="wallet" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-700 leading-tight truncate w-full">Keuangan</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- 1.4. Filter Ringkas Mobile (Bulan & Wilayah) -->
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-xs">
+            <form method="GET" action="{{ route('dashboard') }}" class="flex items-center gap-2">
+                <div class="flex-1 min-w-0">
+                    <input type="month" name="period" value="{{ $currentPeriod }}" onchange="this.form.submit()" 
+                           class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800">
+                </div>
+                <div class="flex-1 min-w-0">
+                    <select name="village_id" onchange="this.form.submit()" 
+                            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 truncate">
+                        <option value="">Semua Desa</option>
+                        @foreach($villages as $v)
+                            <option value="{{ $v->id }}" {{ $villageId == $v->id ? 'selected' : '' }}>
+                                {{ $v->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                @if(request()->filled('period') || request()->filled('village_id'))
+                    <a href="{{ route('dashboard') }}" class="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 shrink-0" title="Reset">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    </a>
+                @endif
+            </form>
+        </div>
+
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- 2. DESKTOP VIEW BANNER & FILTER (TETAP SESUAI ASLINYA)  -->
+    <!-- ======================================================== -->
+    <div class="hidden lg:block bg-gradient-to-r from-brand-dark via-slate-900 to-brand-blue rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
         <div class="absolute -right-10 -bottom-10 w-64 h-64 bg-white/5 rounded-full blur-2xl pointer-events-none"></div>
         <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
@@ -43,8 +231,8 @@
         </div>
     </div>
 
-    <!-- Filter Bar: Periode Bulan & Wilayah/Desa -->
-    <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <!-- Filter Bar: Periode Bulan & Wilayah/Desa (DESKTOP VIEW) -->
+    <div class="hidden lg:flex bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl bg-blue-50 text-brand-blue flex items-center justify-center shrink-0">
                 <i data-lucide="filter" class="w-4 h-4"></i>
@@ -89,26 +277,26 @@
     </div>
 
     <!-- 2. Financial & Core Metrics Cards (Requirements 3, 4, 5) -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
         
         <!-- Omzet Bulan Ini -->
-        <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition flex flex-col justify-between">
+        <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition flex flex-col justify-between">
             <div>
-                <div class="flex items-center justify-between mb-3">
-                    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                        <span>Total Omzet ({{ $periodDate->translatedFormat('M Y') }})</span>
+                <div class="flex items-center justify-between mb-2 sm:mb-3">
+                    <span class="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5 truncate">
+                        <span>Total Omzet</span>
                         @if($selectedVillage)
-                            <span class="text-[10px] text-blue-700 font-bold bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 normal-case">{{ $selectedVillage->name }}</span>
+                            <span class="text-[9px] sm:text-[10px] text-blue-700 font-bold bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 normal-case truncate">{{ $selectedVillage->name }}</span>
                         @endif
                     </span>
-                    <div class="w-10 h-10 rounded-xl bg-blue-50 text-brand-blue flex items-center justify-center shrink-0">
-                        <i data-lucide="trending-up" class="w-5 h-5"></i>
+                    <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-blue-50 text-brand-blue flex items-center justify-center shrink-0">
+                        <i data-lucide="trending-up" class="w-4 h-4 sm:w-5 sm:h-5"></i>
                     </div>
                 </div>
-                <div class="text-2xl font-extrabold text-slate-900 tracking-tight">
+                <div class="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight truncate">
                     Rp {{ number_format($omzetBulanIni, 0, ',', '.') }}
                 </div>
-                <div class="flex items-center gap-1.5 mt-2 text-xs">
+                <div class="flex items-center gap-1.5 mt-1 sm:mt-2 text-[10px] sm:text-xs">
                     @if($growthOmzet >= 0)
                         <span class="text-emerald-600 font-bold flex items-center">
                             <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 inline"></i> +{{ $growthOmzet }}%
@@ -118,82 +306,87 @@
                             <i data-lucide="arrow-down-right" class="w-3.5 h-3.5 inline"></i> {{ $growthOmzet }}%
                         </span>
                     @endif
-                    <span class="text-slate-400">vs bulan lalu</span>
+                    <span class="text-slate-400">vs bln lalu</span>
                 </div>
             </div>
 
             <!-- Pemisah Khusus: Langganan vs Voucher -->
-            <div class="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs">
+            <div class="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-slate-100 space-y-1 text-[11px] sm:text-xs">
                 <div class="flex items-center justify-between text-slate-600">
-                    <span class="flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-blue-600"></span> Pelanggan:
+                    <span class="flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> Pelanggan:
                     </span>
-                    <span class="font-bold text-slate-800">Rp {{ number_format($omzetLanggananBulanIni, 0, ',', '.') }}</span>
+                    <span class="font-bold text-slate-800 truncate">Rp {{ number_format($omzetLanggananBulanIni, 0, ',', '.') }}</span>
                 </div>
                 <div class="flex items-center justify-between text-slate-600">
-                    <span class="flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-amber-500"></span> Voucher:
+                    <span class="flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Voucher:
                     </span>
-                    <span class="font-bold text-amber-700">Rp {{ number_format($omzetVoucherBulanIni, 0, ',', '.') }}</span>
+                    <span class="font-bold text-amber-700 truncate">Rp {{ number_format($omzetVoucherBulanIni, 0, ',', '.') }}</span>
                 </div>
             </div>
         </div>
 
         <!-- Pengeluaran Bulan Ini -->
-        <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition">
-            <div class="flex items-center justify-between mb-3">
-                <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Pengeluaran Bulan Ini</span>
-                <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-                    <i data-lucide="receipt" class="w-5 h-5"></i>
+        <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-2 sm:mb-3">
+                    <span class="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider truncate">Pengeluaran</span>
+                    <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="receipt" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
                 </div>
+                <div class="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight truncate">
+                    Rp {{ number_format($pengeluaranBulanIni, 0, ',', '.') }}
+                </div>
+                <p class="text-[10px] sm:text-xs text-slate-400 mt-1 sm:mt-2 truncate">Biaya bandwidth & ODP</p>
             </div>
-            <div class="text-2xl font-extrabold text-slate-900 tracking-tight">
-                Rp {{ number_format($pengeluaranBulanIni, 0, ',', '.') }}
-            </div>
-            <p class="text-xs text-slate-400 mt-2">Biaya bandwidth, ODP & operasional</p>
         </div>
 
         <!-- Laba Bersih Bulan Ini -->
-        <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition">
-            <div class="flex items-center justify-between mb-3">
-                <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Laba Bersih (Profit)</span>
-                <div class="w-10 h-10 rounded-xl {{ $labaBersihBulanIni >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600' }} flex items-center justify-center">
-                    <i data-lucide="wallet" class="w-5 h-5"></i>
+        <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-2 sm:mb-3">
+                    <span class="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider truncate">Laba Bersih</span>
+                    <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl {{ $labaBersihBulanIni >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600' }} flex items-center justify-center shrink-0">
+                        <i data-lucide="wallet" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
                 </div>
-            </div>
-            <div class="text-2xl font-extrabold {{ $labaBersihBulanIni >= 0 ? 'text-emerald-600' : 'text-rose-600' }} tracking-tight">
-                Rp {{ number_format($labaBersihBulanIni, 0, ',', '.') }}
-            </div>
-            <div class="flex items-center gap-1.5 mt-2 text-xs">
-                <span class="px-2 py-0.5 rounded font-bold {{ $labaBersihBulanIni >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' }}">
-                    {{ $labaBersihBulanIni >= 0 ? 'Surplus' : 'Defisit' }}
-                </span>
-                <span class="text-slate-400">(Omzet - Biaya)</span>
+                <div class="text-lg sm:text-2xl font-extrabold {{ $labaBersihBulanIni >= 0 ? 'text-emerald-600' : 'text-rose-600' }} tracking-tight truncate">
+                    Rp {{ number_format($labaBersihBulanIni, 0, ',', '.') }}
+                </div>
+                <div class="flex items-center gap-1.5 mt-1 sm:mt-2 text-[10px] sm:text-xs">
+                    <span class="px-1.5 py-0.5 rounded font-bold {{ $labaBersihBulanIni >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' }}">
+                        {{ $labaBersihBulanIni >= 0 ? 'Surplus' : 'Defisit' }}
+                    </span>
+                    <span class="text-slate-400 hidden sm:inline">(Omzet - Biaya)</span>
+                </div>
             </div>
         </div>
 
         <!-- Pelanggan Aktif -->
-        <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition">
-            <div class="flex items-center justify-between mb-3">
-                <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Pelanggan</span>
-                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                    <i data-lucide="users" class="w-5 h-5"></i>
+        <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-2 sm:mb-3">
+                    <span class="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider truncate">Total Pelanggan</span>
+                    <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="users" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
                 </div>
-            </div>
-            <div class="text-2xl font-extrabold text-slate-900 tracking-tight">
-                {{ $activeCustomers }} <span class="text-sm font-normal text-slate-500">/ {{ $totalCustomers }} Total</span>
-            </div>
-            <div class="flex items-center gap-2 mt-2 text-xs font-medium">
-                <span class="text-emerald-600 font-bold">{{ $activeCustomers }} Aktif</span> &bull; 
-                <span class="text-amber-600">{{ $isolatedCustomers }} Isolir</span> &bull; 
-                <span class="text-slate-400">{{ $inactiveCustomers }} Nonaktif</span>
+                <div class="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight truncate">
+                    {{ $activeCustomers }} <span class="text-xs sm:text-sm font-normal text-slate-500">/ {{ $totalCustomers }}</span>
+                </div>
+                <div class="flex items-center gap-1 sm:gap-2 mt-1 sm:mt-2 text-[10px] sm:text-xs font-medium truncate">
+                    <span class="text-emerald-600 font-bold">{{ $activeCustomers }} Aktif</span> &bull; 
+                    <span class="text-amber-600">{{ $isolatedCustomers }} Isolir</span>
+                </div>
             </div>
         </div>
 
     </div>
 
     <!-- 3. Status Tagihan Langganan Bulanan Periode Ini -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5">
         
         <!-- Total Tagihan Terbit -->
         <div class="bg-slate-900 text-white rounded-2xl p-5 flex items-center justify-between shadow-xs">
