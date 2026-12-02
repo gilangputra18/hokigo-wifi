@@ -16,6 +16,7 @@ class InvoiceController extends Controller
     public function index(Request $request)
     {
         $currentPeriod = Carbon::now()->format('Y-m');
+        Invoice::ensureForPeriod($currentPeriod, auth()->id());
         $selectedPeriod = $request->get('period', $currentPeriod);
         $villages = Village::orderBy('name')->get();
 
@@ -94,6 +95,7 @@ class InvoiceController extends Controller
         $period = $request->period;
         $activeCustomers = Customer::whereIn('status', ['active', 'isolated'])->get();
         $createdCount = 0;
+        $todayStart = Carbon::now()->startOfDay();
 
         foreach ($activeCustomers as $customer) {
             $exists = Invoice::where('customer_id', $customer->id)
@@ -101,11 +103,11 @@ class InvoiceController extends Controller
                 ->exists();
 
             if (!$exists) {
-                $periodDate = Carbon::createFromFormat('Y-m', $period);
+                $periodDate = Carbon::createFromFormat('Y-m', $period)->startOfMonth();
                 $day = min($customer->due_date_day ?: 10, $periodDate->daysInMonth);
-                $dueDate = $periodDate->copy()->setDay($day);
+                $dueDate = $periodDate->copy()->setDay($day)->startOfDay();
 
-                $status = Carbon::now()->gt($dueDate) ? 'overdue' : 'unpaid';
+                $status = $todayStart->gt($dueDate) ? 'overdue' : 'unpaid';
 
                 Invoice::create([
                     'invoice_number' => 'INV-' . str_replace('-', '', $period) . '-' . str_pad($customer->id, 4, '0', STR_PAD_LEFT),
@@ -121,6 +123,8 @@ class InvoiceController extends Controller
                 $createdCount++;
             }
         }
+
+        session()->forget(['sidebar_counts', 'sidebar_counts_time', 'sidebar_counts_date']);
 
         return redirect()->route('invoices.index', ['period' => $period])
             ->with('success', "Berhasil membuat {$createdCount} tagihan untuk periode {$period}!");
@@ -163,6 +167,8 @@ class InvoiceController extends Controller
                 ]
             );
         });
+
+        session()->forget(['sidebar_counts', 'sidebar_counts_time', 'sidebar_counts_date']);
 
         return back()->with('success', "Tagihan {$invoice->invoice_number} berhasil ditandai LUNAS! Omzet bulan ini otomatis diperbarui.");
     }
@@ -234,6 +240,7 @@ class InvoiceController extends Controller
         });
 
         $periodName = Carbon::createFromFormat('Y-m', $period)->translatedFormat('F Y');
+        session()->forget(['sidebar_counts', 'sidebar_counts_time', 'sidebar_counts_date']);
 
         return back()->with('success', "Alhamdulillah! Tagihan {$customer->name} periode {$periodName} berhasil ditandai LUNAS. Sistem dipastikan TIDAK AKAN mengirim chat tagihan otomatis pada tanggal jatuh tempo karena sudah tercatat lunas.");
     }
@@ -247,8 +254,8 @@ class InvoiceController extends Controller
             // Delete associated transaction
             FinancialTransaction::where('invoice_id', $invoice->id)->delete();
 
-            $dueDate = Carbon::parse($invoice->due_date);
-            $status = Carbon::now()->gt($dueDate) ? 'overdue' : 'unpaid';
+            $dueDate = Carbon::parse($invoice->due_date)->startOfDay();
+            $status = Carbon::now()->startOfDay()->gt($dueDate) ? 'overdue' : 'unpaid';
 
             $invoice->update([
                 'status' => $status,
@@ -256,6 +263,8 @@ class InvoiceController extends Controller
                 'payment_method' => null,
             ]);
         });
+
+        session()->forget(['sidebar_counts', 'sidebar_counts_time', 'sidebar_counts_date']);
 
         return back()->with('success', "Status tagihan {$invoice->invoice_number} dikembalikan menjadi BELUM BAYAR.");
     }
@@ -326,11 +335,15 @@ class InvoiceController extends Controller
             }
         }
 
-        $res = \App\Services\WhatsAppGatewayService::sendBatchReminders('today');
+        // Pastikan tagihan bulan ini sudah terbuat otomatis sebelum cron berjalan
+        $createdCount = Invoice::ensureForPeriod(now()->format('Y-m'));
+
+        $res = \App\Services\WhatsAppGatewayService::sendBatchReminders('cron');
 
         return response()->json([
             'status' => 'ok',
             'timestamp' => now()->toIso8601String(),
+            'generated_invoices' => $createdCount,
             'result' => $res,
         ]);
     }
@@ -342,6 +355,7 @@ class InvoiceController extends Controller
     {
         $now = Carbon::now();
         $currentPeriod = $now->format('Y-m');
+        Invoice::ensureForPeriod($currentPeriod, auth()->id());
         $filter = $request->get('filter', 'today_or_overdue');
 
         $query = Invoice::with(['customer.village', 'customer.package'])
@@ -413,6 +427,7 @@ class InvoiceController extends Controller
         FinancialTransaction::where('invoice_id', $invoice->id)->delete();
         $num = $invoice->invoice_number;
         $invoice->delete();
+        session()->forget(['sidebar_counts', 'sidebar_counts_time', 'sidebar_counts_date']);
 
         return back()->with('success', "Tagihan {$num} berhasil dihapus.");
     }

@@ -17,6 +17,9 @@ class DashboardController extends Controller
         $now = Carbon::now();
         $selectedPeriod = $request->get('period', $now->format('Y-m'));
 
+        // Pastikan tagihan bulan berjalan otomatis tersedia agar pengingat jatuh tempo tanggal 1 dll selalu muncul
+        Invoice::ensureForPeriod($now->format('Y-m'), auth()->id());
+
         try {
             $periodDate = Carbon::createFromFormat('Y-m', $selectedPeriod)->startOfMonth();
         } catch (\Exception $e) {
@@ -157,23 +160,35 @@ class DashboardController extends Controller
             }
         }
 
-        // Overdue count
-        $overdueQuery = Invoice::whereIn('status', ['unpaid', 'overdue'])
-            ->whereDate('due_date', '<', $now->toDateString());
+        // Due today & overdue counts (semua yang jatuh tempo hari ini ATAU sudah lewat tempo)
+        $todayStr = $now->toDateString();
+        $dueStatsQuery = Invoice::whereIn('status', ['unpaid', 'overdue'])
+            ->whereDate('due_date', '<=', $todayStr);
         if ($villageId) {
-            $overdueQuery->whereHas('customer', fn($q) => $q->where('village_id', $villageId));
+            $dueStatsQuery->whereHas('customer', fn($q) => $q->where('village_id', $villageId));
         }
-        $overdueCount = $overdueQuery->count();
+        $dueStatsRow = $dueStatsQuery->selectRaw("
+            COUNT(CASE WHEN due_date = ? THEN 1 END) as today_count,
+            COUNT(CASE WHEN due_date < ? THEN 1 END) as late_count,
+            COUNT(*) as total_due_count
+        ", [$todayStr, $todayStr])->first();
+
+        $dueTodayCount = (int) ($dueStatsRow->today_count ?? 0);
+        $lateOverdueCount = (int) ($dueStatsRow->late_count ?? 0);
+        // Gunakan total jatuh tempo hari ini + terlambat untuk badge notifikasi agar tepat di tgl jatuh tempo langsung muncul
+        $overdueCount = (int) ($dueStatsRow->total_due_count ?? 0);
 
         // 6. WhatsApp Due Date Reminders
         $dueTodayQuery = Invoice::with(['customer.village', 'customer.package'])
-            ->where('period', $currentPeriod)
             ->whereIn('status', ['unpaid', 'overdue'])
-            ->whereDate('due_date', '<=', $now->toDateString());
+            ->whereDate('due_date', '<=', $todayStr);
+        if ($currentPeriod !== $now->format('Y-m')) {
+            $dueTodayQuery->where('period', $currentPeriod);
+        }
         if ($villageId) {
             $dueTodayQuery->whereHas('customer', fn($q) => $q->where('village_id', $villageId));
         }
-        $dueTodayInvoices = $dueTodayQuery->orderBy('due_date', 'asc')->take(10)->get();
+        $dueTodayInvoices = $dueTodayQuery->orderBy('due_date', 'asc')->take(15)->get();
 
         // 7. Build 6-Month Chart Data
         $chartMonths = [];
@@ -244,6 +259,8 @@ class DashboardController extends Controller
             'tagihanBelumBayarNominal',
             'tagihanBelumBayarCount',
             'overdueCount',
+            'dueTodayCount',
+            'lateOverdueCount',
             'dueTodayInvoices',
             'chartMonths',
             'chartIncome',

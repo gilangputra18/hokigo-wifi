@@ -167,9 +167,9 @@ class CustomerController extends Controller
         // Auto create invoice for current month if active
         if ($customer->status === 'active') {
             $currentPeriod = Carbon::now()->format('Y-m');
-            $periodDate = Carbon::createFromFormat('Y-m', $currentPeriod);
+            $periodDate = Carbon::createFromFormat('Y-m', $currentPeriod)->startOfMonth();
             $day = min($customer->due_date_day ?: 10, $periodDate->daysInMonth);
-            $dueDate = $periodDate->copy()->setDay($day);
+            $dueDate = $periodDate->copy()->setDay($day)->startOfDay();
 
             Invoice::firstOrCreate(
                 [
@@ -180,12 +180,14 @@ class CustomerController extends Controller
                     'invoice_number' => 'INV-' . str_replace('-', '', $currentPeriod) . '-' . str_pad($customer->id, 4, '0', STR_PAD_LEFT),
                     'amount' => $customer->monthly_fee,
                     'due_date' => $dueDate->format('Y-m-d'),
-                    'status' => Carbon::now()->gt($dueDate) ? 'overdue' : 'unpaid',
+                    'status' => Carbon::now()->startOfDay()->gt($dueDate) ? 'overdue' : 'unpaid',
                     'notes' => 'Tagihan perdana setelah pemasangan',
                     'created_by' => auth()->id(),
                 ]
             );
         }
+
+        session()->forget(['sidebar_counts', 'sidebar_counts_time', 'sidebar_counts_date']);
 
         return redirect()->route('customers.show', $customer)
             ->with('success', "Pelanggan {$customer->name} ({$customer->customer_code}) berhasil ditambahkan!");
@@ -246,6 +248,44 @@ class CustomerController extends Controller
 
         $customer->update($validated);
 
+        // Sync unpaid current-month invoice due date & amount (or create if active/isolated)
+        if (in_array($customer->status, ['active', 'isolated'], true)) {
+            $currentPeriod = Carbon::now()->format('Y-m');
+            $periodDate = Carbon::createFromFormat('Y-m', $currentPeriod)->startOfMonth();
+            $day = min($customer->due_date_day ?: 10, $periodDate->daysInMonth);
+            $dueDate = $periodDate->copy()->setDay($day)->startOfDay();
+            $invStatus = Carbon::now()->startOfDay()->gt($dueDate) ? 'overdue' : 'unpaid';
+
+            $existingInv = Invoice::where('customer_id', $customer->id)
+                ->where('period', $currentPeriod)
+                ->first();
+
+            if ($existingInv && $existingInv->status !== 'paid') {
+                $existingInv->update([
+                    'amount' => $customer->monthly_fee,
+                    'due_date' => $dueDate->format('Y-m-d'),
+                    'status' => $invStatus,
+                ]);
+            } elseif (!$existingInv) {
+                Invoice::firstOrCreate(
+                    [
+                        'customer_id' => $customer->id,
+                        'period' => $currentPeriod,
+                    ],
+                    [
+                        'invoice_number' => 'INV-' . str_replace('-', '', $currentPeriod) . '-' . str_pad($customer->id, 4, '0', STR_PAD_LEFT),
+                        'amount' => $customer->monthly_fee,
+                        'due_date' => $dueDate->format('Y-m-d'),
+                        'status' => $invStatus,
+                        'notes' => 'Tagihan bulanan otomatis',
+                        'created_by' => auth()->id(),
+                    ]
+                );
+            }
+        }
+
+        session()->forget(['sidebar_counts', 'sidebar_counts_time', 'sidebar_counts_date']);
+
         // Auto-register PPPoE into catalog if not exists
         try {
             if (!empty($customer->pppoe_user) && !empty($customer->village_id)) {
@@ -272,6 +312,7 @@ class CustomerController extends Controller
         ]);
 
         $customer->update(['status' => $request->status]);
+        session()->forget(['sidebar_counts', 'sidebar_counts_time', 'sidebar_counts_date']);
 
         $statusLabels = [
             'active' => 'Aktif',
@@ -304,6 +345,7 @@ class CustomerController extends Controller
     {
         $name = $customer->name;
         $customer->delete();
+        session()->forget(['sidebar_counts', 'sidebar_counts_time', 'sidebar_counts_date']);
 
         return redirect()->route('customers.index')
             ->with('success', "Data pelanggan {$name} berhasil dihapus.");

@@ -170,13 +170,21 @@
                             </td>
 
                             <!-- Due Date -->
+                            @php
+                                $isLate = $inv->status !== 'paid' && now()->startOfDay()->gt($inv->due_date->copy()->startOfDay());
+                                $daysLate = $isLate ? (int) $inv->due_date->copy()->startOfDay()->diffInDays(now()->startOfDay()) : 0;
+                            @endphp
                             <td class="py-4 text-xs">
-                                <span class="font-bold {{ $inv->status !== 'paid' && now()->gt($inv->due_date) ? 'text-rose-600' : 'text-slate-700' }}">
+                                <span class="font-bold {{ $isLate ? 'text-rose-600' : ($inv->status !== 'paid' && $inv->due_date->isToday() ? 'text-amber-600' : 'text-slate-700') }}">
                                     {{ $inv->due_date->isoFormat('D MMMM Y') }}
                                 </span>
-                                @if($inv->status !== 'paid' && now()->gt($inv->due_date))
+                                @if($isLate)
                                     <span class="block text-[10px] text-rose-500 font-semibold">
-                                        Terlambat {{ now()->diffInDays($inv->due_date) }} hari
+                                        Terlambat {{ $daysLate }} hari
+                                    </span>
+                                @elseif($inv->status !== 'paid' && $inv->due_date->isToday())
+                                    <span class="block text-[10px] text-amber-600 font-semibold">
+                                        Jatuh tempo hari ini
                                     </span>
                                 @endif
                             </td>

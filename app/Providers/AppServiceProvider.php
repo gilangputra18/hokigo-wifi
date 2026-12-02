@@ -157,10 +157,13 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
+            $today = now()->toDateString();
+
             try {
                 $cached = session('sidebar_counts');
                 $cachedTime = (int) session('sidebar_counts_time', 0);
-                if (is_array($cached) && (time() - $cachedTime) < 60) {
+                $cachedDate = session('sidebar_counts_date');
+                if (is_array($cached) && $cachedDate === $today && (time() - $cachedTime) < 60) {
                     $counts = $cached;
                     $view->with('sidebarCounts', $counts);
                     return;
@@ -171,7 +174,10 @@ class AppServiceProvider extends ServiceProvider
 
             try {
                 $nowMonth = now()->format('Y-m');
-                $today = now()->toDateString();
+
+                // Auto-ensure current month invoices exist so due-date notifications on the 1st never miss
+                Invoice::ensureForPeriod($nowMonth);
+
                 $invRow = Invoice::whereIn('status', ['unpaid', 'overdue'])
                     ->selectRaw("COUNT(CASE WHEN period = ? THEN 1 END) as unpaid_month, COUNT(CASE WHEN due_date <= ? THEN 1 END) as due_count", [$nowMonth, $today])
                     ->first();
@@ -186,6 +192,7 @@ class AppServiceProvider extends ServiceProvider
                     session([
                         'sidebar_counts' => $counts,
                         'sidebar_counts_time' => time(),
+                        'sidebar_counts_date' => $today,
                     ]);
                 } catch (\Throwable $e) {
                     // Ignore session write failure

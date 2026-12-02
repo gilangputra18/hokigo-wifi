@@ -112,7 +112,8 @@
             @foreach($invoices as $inv)
                 @php
                     $isToday = $inv->due_date->isToday();
-                    $isPast = now()->gt($inv->due_date);
+                    $isPast = now()->startOfDay()->gt($inv->due_date->copy()->startOfDay());
+                    $daysLate = $isPast ? (int) $inv->due_date->copy()->startOfDay()->diffInDays(now()->startOfDay()) : 0;
                 @endphp
                 <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs hover:shadow-md transition flex flex-col justify-between space-y-4">
                     
@@ -130,7 +131,7 @@
                                 </span>
                             @elseif($isPast)
                                 <span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-[11px] font-bold shrink-0 animate-pulse">
-                                    Lewat {{ now()->diffInDays($inv->due_date) }} Hari
+                                    Lewat {{ $daysLate }} Hari
                                 </span>
                             @else
                                 <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold shrink-0">

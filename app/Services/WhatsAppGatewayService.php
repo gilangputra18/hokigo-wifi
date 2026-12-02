@@ -192,6 +192,23 @@ class WhatsAppGatewayService
             $query->whereDate('due_date', $now->toDateString());
         } elseif ($filter === 'overdue') {
             $query->whereDate('due_date', '<', $now->toDateString());
+        } elseif ($filter === 'cron') {
+            // Kirim jatuh tempo hari ini (yg belum dikirim hari ini) ATAU jatuh tempo bulan ini yg terlewat belum pernah dikirim
+            $todayStr = $now->toDateString();
+            $currentPeriod = $now->format('Y-m');
+            $query->where(function ($q) use ($todayStr, $currentPeriod) {
+                $q->where(function ($q2) use ($todayStr) {
+                    $q2->whereDate('due_date', $todayStr)
+                        ->where(function ($q3) use ($todayStr) {
+                            $q3->whereNull('wa_sent_at')
+                                ->orWhereDate('wa_sent_at', '<', $todayStr);
+                        });
+                })->orWhere(function ($q2) use ($todayStr, $currentPeriod) {
+                    $q2->where('period', $currentPeriod)
+                        ->whereDate('due_date', '<', $todayStr)
+                        ->whereNull('wa_sent_at');
+                });
+            });
         } else {
             // today or overdue
             $query->whereDate('due_date', '<=', $now->toDateString());

@@ -6,6 +6,36 @@
 @section('content')
 <div class="space-y-6 sm:space-y-8">
 
+    @if($overdueCount > 0)
+    <!-- Notifikasi Jatuh Tempo Aktif (Mobile & Desktop) -->
+    <a href="{{ route('invoices.reminders') }}"
+       class="flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-rose-50 via-amber-50 to-rose-50 border border-rose-200/90 shadow-xs hover:shadow-md transition group">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-rose-500/30 animate-pulse">
+                <i data-lucide="bell-ring" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-extrabold text-rose-900 flex items-center gap-1.5 flex-wrap">
+                    <span>Ada {{ $overdueCount }} Tagihan Jatuh Tempo!</span>
+                    @if($dueTodayCount > 0)
+                        <span class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 text-[10px] font-bold">{{ $dueTodayCount }} Hari Ini</span>
+                    @endif
+                    @if($lateOverdueCount > 0)
+                        <span class="px-2 py-0.5 rounded-full bg-rose-200 text-rose-900 text-[10px] font-bold">{{ $lateOverdueCount }} Terlambat</span>
+                    @endif
+                </div>
+                <p class="text-[11px] text-rose-700 font-medium truncate">
+                    Klik di sini untuk melihat daftar pelanggan & kirim pengingat WhatsApp.
+                </p>
+            </div>
+        </div>
+        <span class="px-3 py-1.5 rounded-xl bg-rose-600 group-hover:bg-rose-700 text-white text-[11px] font-bold shrink-0 transition flex items-center gap-1 shadow-xs">
+            <span class="hidden sm:inline">Buka Tagihan</span>
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </span>
+    </a>
+    @endif
+
     <!-- ======================================================== -->
     <!-- 1. MOBILE ONLY DASHBOARD (ALA BRIMO / FINTECH MOBILE APP) -->
     <!-- ======================================================== -->

@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
 
 class Invoice extends Model
 {
@@ -45,6 +47,79 @@ class Invoice extends Model
     public function transaction(): HasOne
     {
         return $this->hasOne(FinancialTransaction::class);
+    }
+
+    /**
+     * Automatically ensure monthly invoices exist for all active/isolated customers in a given period (e.g. "2026-12"),
+     * and promote any past-due 'unpaid' invoices to 'overdue'.
+     */
+    public static function ensureForPeriod(?string $period = null, ?int $createdBy = null): int
+    {
+        static $checkedPeriods = [];
+
+        $now = Carbon::now();
+        $period = $period ?: $now->format('Y-m');
+
+        if (isset($checkedPeriods[$period])) {
+            return 0;
+        }
+        $checkedPeriods[$period] = true;
+
+        $todayStart = $now->copy()->startOfDay();
+        $todayStr = $todayStart->toDateString();
+
+        // Keep overdue statuses synchronized for past due dates
+        try {
+            static::where('status', 'unpaid')
+                ->whereDate('due_date', '<', $todayStr)
+                ->update(['status' => 'overdue']);
+        } catch (\Throwable $e) {
+            // Ignore transient update failure
+        }
+
+        $periodDate = Carbon::createFromFormat('Y-m', $period)->startOfMonth();
+
+        $missingCustomers = Customer::whereIn('status', ['active', 'isolated'])
+            ->whereNotExists(function ($q) use ($period) {
+                $q->select(DB::raw(1))
+                    ->from('invoices')
+                    ->whereColumn('invoices.customer_id', 'customers.id')
+                    ->where('invoices.period', $period);
+            })
+            ->get(['id', 'monthly_fee', 'due_date_day']);
+
+        if ($missingCustomers->isEmpty()) {
+            return 0;
+        }
+
+        $periodCompact = str_replace('-', '', $period);
+        $timestamp = $now->toDateTimeString();
+        $rows = [];
+
+        foreach ($missingCustomers as $customer) {
+            $day = min((int) ($customer->due_date_day ?: 10), $periodDate->daysInMonth);
+            $dueDate = $periodDate->copy()->setDay($day)->startOfDay();
+            $status = $todayStart->gt($dueDate) ? 'overdue' : 'unpaid';
+
+            $rows[] = [
+                'invoice_number' => 'INV-' . $periodCompact . '-' . str_pad((string) $customer->id, 4, '0', STR_PAD_LEFT),
+                'customer_id' => $customer->id,
+                'period' => $period,
+                'amount' => $customer->monthly_fee,
+                'due_date' => $dueDate->format('Y-m-d'),
+                'status' => $status,
+                'notes' => 'Tagihan bulanan otomatis',
+                'created_by' => $createdBy,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ];
+        }
+
+        foreach (array_chunk($rows, 200) as $chunk) {
+            static::insertOrIgnore($chunk);
+        }
+
+        return count($rows);
     }
 
     /**
