@@ -423,7 +423,7 @@
                 </p>
 
                 <!-- Map Container with 3-Model Layer Switcher -->
-                <div class="relative w-full h-80 sm:h-96 rounded-2xl border border-slate-200 overflow-hidden mb-3 shadow-inner">
+                <div class="relative z-10 w-full h-80 sm:h-96 rounded-2xl border border-slate-200 overflow-hidden mb-3 shadow-inner">
                     
                     <!-- Floating Map Layer Switcher Pill (3 Model Sesuai Referensi) -->
                     <div class="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-[400] flex items-center gap-1 bg-white/95 backdrop-blur-md p-1 rounded-2xl shadow-lg border border-slate-200 text-xs select-none max-w-[calc(100%-20px)] overflow-x-auto">

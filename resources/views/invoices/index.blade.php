@@ -298,8 +298,8 @@
     </div>
 
     <!-- Modal 1: Konfirmasi Pembayaran Tagihan (Mark Paid) -->
-    <div x-show="payModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-        <div @click.away="payModalOpen = false" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+    <div x-show="payModalOpen" x-cloak class="fixed inset-0 z-[9999] overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div @click.away="payModalOpen = false" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-auto max-h-[88dvh] overflow-y-auto">
             
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
@@ -367,8 +367,8 @@
     </div>
 
     <!-- Modal 2: Buat Tagihan Bulanan Sekaligus (Bulk Generate) -->
-    <div x-show="generateModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-        <div @click.away="generateModalOpen = false" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+    <div x-show="generateModalOpen" x-cloak class="fixed inset-0 z-[9999] overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div @click.away="generateModalOpen = false" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-auto max-h-[88dvh] overflow-y-auto">
             
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>

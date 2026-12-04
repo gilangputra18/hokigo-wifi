@@ -346,8 +346,8 @@
     </div>
 
     <!-- MODAL 1: Buat Massal Akun PPPoE (Bulk Generator) -->
-    <div x-show="bulkModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-        <div @click.away="bulkModalOpen = false" class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+    <div x-show="bulkModalOpen" x-cloak class="fixed inset-0 z-[9999] overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div @click.away="bulkModalOpen = false" class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-auto max-h-[88dvh] overflow-y-auto">
             
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
@@ -439,8 +439,8 @@
     </div>
 
     <!-- MODAL 2: Tambah Akun Satuan (Single Add) -->
-    <div x-show="singleModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-        <div @click.away="singleModalOpen = false" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+    <div x-show="singleModalOpen" x-cloak class="fixed inset-0 z-[9999] overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div @click.away="singleModalOpen = false" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-auto max-h-[88dvh] overflow-y-auto">
             
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
@@ -505,7 +505,7 @@
 
     <!-- Toast Notification for Copy -->
     <div x-show="copiedToast" x-cloak 
-         class="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-bold transition-all transform animate-bounce">
+         class="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-bold transition-all transform animate-bounce">
         <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
         <span x-text="toastMessage"></span>
     </div>

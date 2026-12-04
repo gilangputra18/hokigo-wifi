@@ -356,7 +356,7 @@
         </header>
 
         <!-- Main Body Wrapper -->
-        <main class="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto relative z-30 pb-24 sm:pb-28 lg:pb-8">
+        <main class="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto pb-24 sm:pb-28 lg:pb-8">
             
             <!-- Alert Messages -->
             @if(session('success'))

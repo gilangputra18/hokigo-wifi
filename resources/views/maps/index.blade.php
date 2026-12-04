@@ -59,7 +59,7 @@
 <div class="space-y-4" x-data="mapApp()">
 
     <!-- Top Stats & Controls Bar -->
-    <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3">
+    <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3 relative z-10">
         
         <!-- Row 1: Summary Counts -->
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -309,7 +309,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
 
         <!-- Map View (Takes 3 columns on desktop, full on mobile) -->
-        <div class="lg:col-span-3 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden relative">
+        <div class="lg:col-span-3 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden relative z-10">
             
             <!-- Map Layer Switcher Badge -->
             <div class="absolute top-3 left-3 z-[1000] flex items-center gap-1.5 bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-md border border-slate-200 text-xs">

@@ -619,8 +619,8 @@
     <!-- MODAL 1: DROP STOK SENTRAL DESA -->
     <div x-show="modalStockOpen" x-cloak
          class="fixed inset-0 z-[9999] overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
-        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden" @click.away="modalStockOpen = false">
-            <div class="flex items-center justify-between p-5 border-b border-slate-100">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 my-auto max-h-[88dvh] flex flex-col overflow-hidden" @click.away="modalStockOpen = false">
+            <div class="flex items-center justify-between p-5 border-b border-slate-100 shrink-0">
                 <h3 class="font-extrabold text-base text-slate-900 flex items-center gap-2">
                     <i data-lucide="package-plus" class="w-5 h-5 text-amber-500"></i>
                     <span>Drop Stok Sentral ke Desa</span>
@@ -630,7 +630,7 @@
                 </button>
             </div>
 
-            <form action="{{ route('vouchers.stocks.store') }}" method="POST" class="p-5 sm:p-6 space-y-4">
+            <form action="{{ route('vouchers.stocks.store') }}" method="POST" class="overflow-y-auto p-5 sm:p-6 space-y-4 flex-1">
                 @csrf
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -701,8 +701,8 @@
     <!-- MODAL 2: BAGI STOK KE PENJUAL -->
     <div x-show="modalAllocOpen" x-cloak
          class="fixed inset-0 z-[9999] overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
-        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden" @click.away="modalAllocOpen = false">
-            <div class="flex items-center justify-between p-5 border-b border-slate-100">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 my-auto max-h-[88dvh] flex flex-col overflow-hidden" @click.away="modalAllocOpen = false">
+            <div class="flex items-center justify-between p-5 border-b border-slate-100 shrink-0">
                 <h3 class="font-extrabold text-base text-slate-900 flex items-center gap-2">
                     <i data-lucide="share-2" class="w-5 h-5 text-indigo-600"></i>
                     <span>Bagi Stok Sentral ke Penjual</span>
@@ -712,7 +712,7 @@
                 </button>
             </div>
 
-            <form action="{{ route('vouchers.allocations.store') }}" method="POST" class="p-5 sm:p-6 space-y-4">
+            <form action="{{ route('vouchers.allocations.store') }}" method="POST" class="overflow-y-auto p-5 sm:p-6 space-y-4 flex-1">
                 @csrf
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -836,8 +836,8 @@
     <!-- MODAL 3: TAMBAH MITRA PENJUAL BARU -->
     <div x-show="modalSellerOpen" x-cloak
          class="fixed inset-0 z-[9999] overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
-        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden" @click.away="modalSellerOpen = false">
-            <div class="flex items-center justify-between p-5 border-b border-slate-100">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 my-auto max-h-[88dvh] flex flex-col overflow-hidden" @click.away="modalSellerOpen = false">
+            <div class="flex items-center justify-between p-5 border-b border-slate-100 shrink-0">
                 <h3 class="font-extrabold text-base text-slate-900 flex items-center gap-2">
                     <i data-lucide="user-plus" class="w-5 h-5 text-indigo-600"></i>
                     <span>Tambah Mitra Penjual Desa</span>
@@ -847,7 +847,7 @@
                 </button>
             </div>
 
-            <form action="{{ route('vouchers.sellers.store') }}" method="POST" class="p-5 sm:p-6 space-y-4">
+            <form action="{{ route('vouchers.sellers.store') }}" method="POST" class="overflow-y-auto p-5 sm:p-6 space-y-4 flex-1">
                 @csrf
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Desa Wilayah *</label>
@@ -895,9 +895,9 @@
     <!-- MODAL 4: CATAT LAPORAN PENJUALAN VOUCHER (POTONG STOK) -->
     <div x-show="modalSaleOpen" x-cloak 
          class="fixed inset-0 z-[9999] overflow-y-auto bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
-         style="padding-top: max(24px, calc(env(safe-area-inset-top, 0px) + 16px)); padding-bottom: max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px));">
+         style="padding-top: max(16px, calc(env(safe-area-inset-top, 0px) + 12px)); padding-bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px));">
         
-        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 relative my-auto flex flex-col max-h-[88vh] sm:max-h-[85vh] overflow-hidden"
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 relative my-auto flex flex-col max-h-[88dvh] sm:max-h-[85vh] overflow-hidden"
              @click.away="modalSaleOpen = false" x-data="saleCalculator()">
             
             <!-- Sticky Modal Header -->
