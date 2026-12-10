@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\FinancialTransaction;
+use App\Models\Setting;
 use App\Models\Village;
 use App\Models\VoucherAllocation;
 use App\Models\VoucherSale;
@@ -88,6 +89,7 @@ class VoucherController extends Controller
                           });
                     })
                     ->where('period', $currentPeriod)
+                    ->orderBy('id', 'asc')
                     ->get();
 
                 $totalSalesQty = (int) $sellerSales->sum('quantity_sold');
@@ -220,6 +222,7 @@ class VoucherController extends Controller
                     'percentage' => $percentage,
                     'types_breakdown' => $typesBreakdown,
                     'allocations' => $allocations,
+                    'sales' => $sellerSales,
                 ];
             }
 
@@ -464,14 +467,61 @@ class VoucherController extends Controller
     }
 
     /**
-     * Destroy a Voucher Seller.
+     * Destroy a Voucher Seller along with their allocations, sales, and linked finance transactions.
      */
     public function destroySeller(VoucherSeller $seller)
     {
         $name = $seller->name;
-        $seller->delete();
+        $villageId = $seller->village_id;
+        $sellerId = $seller->id;
 
-        return back()->with('success', "Mitra penjual {$name} berhasil dihapus.");
+        DB::transaction(function () use ($seller, $name, $villageId, $sellerId) {
+            // 1. Delete allocations and restore central stock allocated_stock
+            $allocations = VoucherAllocation::with('stock')
+                ->where('voucher_seller_id', $sellerId)
+                ->get();
+
+            foreach ($allocations as $alloc) {
+                if ($alloc->stock && $alloc->quantity_given > 0) {
+                    $alloc->stock->decrement('allocated_stock', min((int) $alloc->quantity_given, (int) $alloc->stock->allocated_stock));
+                }
+                $alloc->delete();
+            }
+
+            // 2. Delete all sales for this seller (including legacy rows matched by village_id + seller_name)
+            $sales = VoucherSale::where('voucher_seller_id', $sellerId)
+                ->orWhere(function ($q) use ($villageId, $name) {
+                    $q->where('village_id', $villageId)
+                      ->whereRaw('LOWER(TRIM(seller_name)) = ?', [mb_strtolower(trim($name))]);
+                })
+                ->get();
+
+            foreach ($sales as $sale) {
+                $tx = FinancialTransaction::where('transaction_code', 'VCR-SALE-' . $sale->id)->first();
+                if (!$tx) {
+                    $desc = "Setoran voucher {$sale->voucher_type} ({$sale->quantity_sold} pcs) dari {$sale->seller_name}";
+                    $tx = FinancialTransaction::where('type', 'income')
+                        ->where('category', 'Voucher Hotspot')
+                        ->where('description', $desc)
+                        ->where('amount', $sale->net_amount)
+                        ->first();
+                }
+                if ($tx) {
+                    $tx->delete();
+                }
+                $sale->delete();
+            }
+
+            // 3. Delete seller record
+            $seller->delete();
+        });
+
+        // Mark historical sync done so deleted seller is never resurrected
+        try {
+            Setting::set('voucher_sellers_synced', '1');
+        } catch (\Throwable $e) {}
+
+        return back()->with('success', "Seluruh data mitra penjual {$name} (profil, alokasi stok, dan catatan penjualannya) berhasil dihapus!");
     }
 
     /**
@@ -797,14 +847,65 @@ class VoucherController extends Controller
         $oldDesc = "Setoran voucher {$voucher->voucher_type} ({$oldQty} pcs) dari {$voucher->seller_name}";
 
         DB::transaction(function () use ($voucher, $validated, $qty, $price, $totalGross, $feePerUnit, $totalFee, $netAmount, $oldQty, $oldNet, $oldDesc) {
-            // Adjust linked allocation quantity_sold if quantity changed
-            if ($voucher->voucher_allocation_id && $voucher->allocation && $qty !== $oldQty) {
+            // Adjust linked or seller allocations quantity_sold if quantity changed
+            if ($qty !== $oldQty) {
                 $diff = $qty - $oldQty;
                 if ($diff > 0) {
-                    $avail = max(0, $voucher->allocation->quantity_given - $voucher->allocation->quantity_sold);
-                    $voucher->allocation->increment('quantity_sold', min($diff, $avail));
+                    $remainingToAdd = $diff;
+                    if ($voucher->voucher_allocation_id && $voucher->allocation) {
+                        $avail = max(0, $voucher->allocation->quantity_given - $voucher->allocation->quantity_sold);
+                        $add = min($remainingToAdd, $avail);
+                        if ($add > 0) {
+                            $voucher->allocation->increment('quantity_sold', $add);
+                            $remainingToAdd -= $add;
+                        }
+                    }
+                    if ($remainingToAdd > 0 && ($voucher->voucher_seller_id || ($validated['voucher_seller_id'] ?? null))) {
+                        $sId = $validated['voucher_seller_id'] ?? $voucher->voucher_seller_id;
+                        $otherAllocs = VoucherAllocation::where('voucher_seller_id', $sId)
+                            ->where('period', $validated['period'])
+                            ->when($voucher->voucher_allocation_id, fn($q) => $q->where('id', '!=', $voucher->voucher_allocation_id))
+                            ->whereColumn('quantity_sold', '<', 'quantity_given')
+                            ->orderByRaw("CASE WHEN voucher_type = ? THEN 0 ELSE 1 END", [$validated['voucher_type']])
+                            ->orderBy('id', 'asc')
+                            ->get();
+                        foreach ($otherAllocs as $alloc) {
+                            if ($remainingToAdd <= 0) break;
+                            $avail = max(0, $alloc->quantity_given - $alloc->quantity_sold);
+                            $add = min($remainingToAdd, $avail);
+                            if ($add > 0) {
+                                $alloc->increment('quantity_sold', $add);
+                                $remainingToAdd -= $add;
+                            }
+                        }
+                    }
                 } else {
-                    $voucher->allocation->decrement('quantity_sold', min(abs($diff), $voucher->allocation->quantity_sold));
+                    $remainingToSub = abs($diff);
+                    if ($voucher->voucher_allocation_id && $voucher->allocation) {
+                        $sub = min($remainingToSub, (int) $voucher->allocation->quantity_sold);
+                        if ($sub > 0) {
+                            $voucher->allocation->decrement('quantity_sold', $sub);
+                            $remainingToSub -= $sub;
+                        }
+                    }
+                    if ($remainingToSub > 0 && ($voucher->voucher_seller_id || ($validated['voucher_seller_id'] ?? null))) {
+                        $sId = $validated['voucher_seller_id'] ?? $voucher->voucher_seller_id;
+                        $otherAllocs = VoucherAllocation::where('voucher_seller_id', $sId)
+                            ->where('period', $validated['period'])
+                            ->when($voucher->voucher_allocation_id, fn($q) => $q->where('id', '!=', $voucher->voucher_allocation_id))
+                            ->where('quantity_sold', '>', 0)
+                            ->orderByRaw("CASE WHEN voucher_type = ? THEN 0 ELSE 1 END", [$validated['voucher_type']])
+                            ->orderBy('id', 'desc')
+                            ->get();
+                        foreach ($otherAllocs as $alloc) {
+                            if ($remainingToSub <= 0) break;
+                            $sub = min($remainingToSub, (int) $alloc->quantity_sold);
+                            if ($sub > 0) {
+                                $alloc->decrement('quantity_sold', $sub);
+                                $remainingToSub -= $sub;
+                            }
+                        }
+                    }
                 }
             }
 
@@ -939,11 +1040,15 @@ class VoucherController extends Controller
     }
 
     /**
-     * Helper to sync existing distinct sellers from voucher_sales table.
+     * Helper to seed existing distinct sellers from legacy voucher_sales table once.
      */
     protected function syncHistoricalSellers(): void
     {
         try {
+            if (Setting::get('voucher_sellers_synced') === '1') {
+                return;
+            }
+
             $historical = VoucherSale::whereNotNull('village_id')
                 ->whereNotNull('seller_name')
                 ->select('village_id', 'seller_name', 'seller_phone')
@@ -963,6 +1068,8 @@ class VoucherController extends Controller
                     ]
                 );
             }
+
+            Setting::set('voucher_sellers_synced', '1');
         } catch (\Throwable $e) {}
     }
 }

@@ -316,6 +316,21 @@
                                             'allocation_date' => $a->allocation_date ? $a->allocation_date->format('Y-m-d') : date('Y-m-d'),
                                             'notes' => $a->notes ?? '',
                                         ])->values();
+                                        $salesPayload = $sData['sales']->map(fn($sl) => [
+                                            'id' => $sl->id,
+                                            'village_id' => $sl->village_id ?? $v->id,
+                                            'voucher_seller_id' => $sl->voucher_seller_id ?? $s->id,
+                                            'seller_name' => $sl->seller_name,
+                                            'seller_phone' => $sl->seller_phone ?? '',
+                                            'period' => $sl->period,
+                                            'voucher_type' => $sl->voucher_type,
+                                            'price_per_unit' => (float) $sl->price_per_unit,
+                                            'quantity_sold' => (int) $sl->quantity_sold,
+                                            'fee_per_unit' => (float) $sl->fee_per_unit,
+                                            'status' => $sl->status,
+                                            'sale_date' => $sl->sale_date ? $sl->sale_date->format('Y-m-d') : date('Y-m-d'),
+                                            'notes' => $sl->notes ?? '',
+                                        ])->values();
                                     @endphp
                                     <div class="p-4 space-y-3 bg-white">
                                         <!-- Header: Nama + Laba Bersih -->
@@ -408,26 +423,18 @@
                                             </button>
 
                                             <button type="button"
-                                                    @click="openEditSellerModal({{ \Illuminate\Support\Js::from($sellerPayload) }})"
+                                                    @click="openEditSellerModal({{ \Illuminate\Support\Js::from($sellerPayload) }}, {{ \Illuminate\Support\Js::from($salesPayload) }}, {{ \Illuminate\Support\Js::from($allocPayload) }})"
                                                     class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[11px] flex items-center gap-1 border border-amber-200 transition">
                                                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                                <span>Edit Mitra</span>
+                                                <span>Edit</span>
                                             </button>
 
-                                            @if($allocPayload->isNotEmpty())
-                                                <button type="button"
-                                                        @click="openManageAllocModal('{{ addslashes($s->name) }}', {{ \Illuminate\Support\Js::from($allocPayload) }})"
-                                                        class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center gap-1 border border-slate-200 transition">
-                                                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
-                                                    <span>Edit Stok ({{ $allocPayload->count() }})</span>
-                                                </button>
-                                            @endif
-
-                                            <form action="{{ route('vouchers.sellers.destroy', $s) }}" method="POST" onsubmit="return confirm('Hapus mitra penjual {{ $s->name }}?')" class="ml-auto">
+                                            <form action="{{ route('vouchers.sellers.destroy', $s) }}" method="POST" onsubmit="return confirm('Hapus seluruh data a/n {{ addslashes($s->name) }} (profil, alokasi stok, dan semua catatan penjualannya)?')" class="ml-auto">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="p-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 transition" title="Hapus Penjual">
+                                                <button type="submit" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 font-bold text-[11px] flex items-center gap-1 transition" title="Hapus Semua Data Penjual">
                                                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                    <span>Hapus</span>
                                                 </button>
                                             </form>
                                         </div>
@@ -619,6 +626,21 @@
                                                             'allocation_date' => $a->allocation_date ? $a->allocation_date->format('Y-m-d') : date('Y-m-d'),
                                                             'notes' => $a->notes ?? '',
                                                         ])->values();
+                                                        $salesPayload = $sData['sales']->map(fn($sl) => [
+                                                            'id' => $sl->id,
+                                                            'village_id' => $sl->village_id ?? $v->id,
+                                                            'voucher_seller_id' => $sl->voucher_seller_id ?? $s->id,
+                                                            'seller_name' => $sl->seller_name,
+                                                            'seller_phone' => $sl->seller_phone ?? '',
+                                                            'period' => $sl->period,
+                                                            'voucher_type' => $sl->voucher_type,
+                                                            'price_per_unit' => (float) $sl->price_per_unit,
+                                                            'quantity_sold' => (int) $sl->quantity_sold,
+                                                            'fee_per_unit' => (float) $sl->fee_per_unit,
+                                                            'status' => $sl->status,
+                                                            'sale_date' => $sl->sale_date ? $sl->sale_date->format('Y-m-d') : date('Y-m-d'),
+                                                            'notes' => $sl->notes ?? '',
+                                                        ])->values();
                                                     @endphp
                                                     <div class="flex items-center justify-end gap-1.5">
                                                         <!-- Tambah Stok / Jatah -->
@@ -638,29 +660,20 @@
                                                             <span>Setor</span>
                                                         </button>
 
-                                                        <!-- Edit Mitra Penjual -->
+                                                        <!-- Edit Penjual & Jumlah Terjual -->
                                                         <button type="button"
-                                                                @click="openEditSellerModal({{ \Illuminate\Support\Js::from($sellerPayload) }})"
-                                                                title="Edit Data Mitra {{ $s->name }}"
-                                                                class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200/70 transition">
+                                                                @click="openEditSellerModal({{ \Illuminate\Support\Js::from($sellerPayload) }}, {{ \Illuminate\Support\Js::from($salesPayload) }}, {{ \Illuminate\Support\Js::from($allocPayload) }})"
+                                                                title="Edit Jumlah Terjual, Stok & Profil {{ $s->name }}"
+                                                                class="px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/70 font-bold text-xs flex items-center gap-1 transition">
                                                             <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                                            <span>Edit</span>
                                                         </button>
 
-                                                        <!-- Kelola / Edit Alokasi Stok -->
-                                                        @if($allocPayload->isNotEmpty())
-                                                            <button type="button"
-                                                                    @click="openManageAllocModal('{{ addslashes($s->name) }}', {{ \Illuminate\Support\Js::from($allocPayload) }})"
-                                                                    title="Edit Alokasi Stok {{ $s->name }} ({{ $allocPayload->count() }})"
-                                                                    class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
-                                                                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
-                                                            </button>
-                                                        @endif
-
                                                         <!-- Hapus Penjual -->
-                                                        <form action="{{ route('vouchers.sellers.destroy', $s) }}" method="POST" onsubmit="return confirm('Hapus mitra penjual {{ $s->name }}?')" class="inline">
+                                                        <form action="{{ route('vouchers.sellers.destroy', $s) }}" method="POST" onsubmit="return confirm('Hapus seluruh data a/n {{ addslashes($s->name) }} (profil, alokasi stok, dan semua catatan penjualannya)?')" class="inline">
                                                             @csrf
                                                             @method('DELETE')
-                                                            <button type="submit" title="Hapus Penjual" class="p-1.5 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition">
+                                                            <button type="submit" title="Hapus Semua Data {{ $s->name }}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
                                                                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                                             </button>
                                                         </form>
@@ -1424,62 +1437,270 @@
         </div>
     </div>
 
-    <!-- MODAL 6: EDIT MITRA PENJUAL -->
+    <!-- MODAL 6: EDIT MITRA PENJUAL, JUMLAH TERJUAL & ALOKASI STOK -->
     <div x-show="modalEditSellerOpen" x-cloak
          class="fixed inset-0 z-[9999] overflow-y-auto bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
-        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 my-auto max-h-[88dvh] flex flex-col overflow-hidden" @click.away="modalEditSellerOpen = false">
+        <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-100 my-auto max-h-[88dvh] flex flex-col overflow-hidden" @click.away="modalEditSellerOpen = false">
             <div class="flex items-center justify-between p-5 border-b border-slate-100 shrink-0">
-                <h3 class="font-extrabold text-base text-slate-900 flex items-center gap-2">
-                    <i data-lucide="user-cog" class="w-5 h-5 text-amber-600"></i>
-                    <span>Edit Data Mitra Penjual</span>
-                </h3>
+                <div>
+                    <h3 class="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                        <i data-lucide="pencil" class="w-5 h-5 text-amber-600"></i>
+                        <span>Edit Data: <span class="text-brand-blue" x-text="editSellerForm.name"></span></span>
+                    </h3>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Ubah jumlah voucher terjual, profil mitra, atau stok yang diberikan</p>
+                </div>
                 <button type="button" @click="modalEditSellerOpen = false" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
-            <form :action="'{{ url('vouchers/sellers') }}/' + editSellerForm.id" method="POST" class="overflow-y-auto p-5 sm:p-6 space-y-4 flex-1">
-                @csrf
-                @method('PUT')
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Desa Wilayah *</label>
-                    <select name="village_id" x-model="editSellerForm.village_id" required
-                            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
-                        @foreach($voucherVillages as $v)
-                            <option value="{{ $v->id }}">{{ $v->name }}</option>
-                        @endforeach
-                    </select>
+            <!-- Tabs inside Edit Seller Modal -->
+            <div class="px-4 pt-3 pb-2 bg-slate-50 border-b border-slate-100 flex items-center gap-1.5 shrink-0 overflow-x-auto">
+                <button type="button" @click="editSellerTab = 'sales'"
+                        :class="editSellerTab === 'sales' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'"
+                        class="px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 flex items-center gap-1.5">
+                    <span>🎟️ Voucher Terjual</span>
+                    <span class="px-1.5 py-0.2 rounded-full text-[10px]" :class="editSellerTab === 'sales' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'" x-text="editSellerSalesList.length"></span>
+                </button>
+                <button type="button" @click="editSellerTab = 'profile'"
+                        :class="editSellerTab === 'profile' ? 'bg-amber-600 text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'"
+                        class="px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0">
+                    👤 Profil Mitra
+                </button>
+                <button type="button" @click="editSellerTab = 'allocs'"
+                        :class="editSellerTab === 'allocs' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'"
+                        class="px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 flex items-center gap-1.5">
+                    <span>📦 Stok Diberikan</span>
+                    <span class="px-1.5 py-0.2 rounded-full text-[10px]" :class="editSellerTab === 'allocs' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'" x-text="editSellerAllocList.length"></span>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto p-4 sm:p-5 space-y-4 flex-1">
+                
+                <!-- TAB 1: EDIT JUMLAH VOUCHER TERJUAL -->
+                <div x-show="editSellerTab === 'sales'" class="space-y-3">
+                    <template x-if="editSellerSalesList.length === 0">
+                        <div class="p-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-2">
+                            <p class="text-xs font-bold text-slate-600">Belum ada catatan voucher terjual untuk mitra ini pada periode ini.</p>
+                            <button type="button"
+                                    @click="modalEditSellerOpen = false; openSaleModal(editSellerForm.village_id, editSellerForm.id, editSellerForm.name, editSellerForm.default_fee_per_unit)"
+                                    class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-xs">
+                                + Catat Penjualan Baru
+                            </button>
+                        </div>
+                    </template>
+
+                    <template x-for="sl in editSellerSalesList" :key="sl.id">
+                        <div class="p-4 rounded-2xl bg-emerald-50/40 border border-emerald-200/80 space-y-3">
+                            <form :action="'{{ url('vouchers') }}/' + sl.id" method="POST" class="space-y-3">
+                                @csrf
+                                @method('PUT')
+                                <input type="hidden" name="village_id" :value="sl.village_id">
+                                <input type="hidden" name="voucher_seller_id" :value="sl.voucher_seller_id">
+                                <input type="hidden" name="seller_name" :value="sl.seller_name">
+                                <input type="hidden" name="seller_phone" :value="sl.seller_phone">
+                                <input type="hidden" name="period" :value="sl.period">
+
+                                <div class="flex items-center justify-between gap-2 pb-1 border-b border-emerald-200/50">
+                                    <span class="text-xs font-extrabold text-slate-900" x-text="sl.voucher_type"></span>
+                                    <span class="text-[11px] font-mono text-slate-500" x-text="sl.sale_date"></span>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Jml Terjual *</label>
+                                        <input type="number" name="quantity_sold" x-model.number="sl.quantity_sold" min="1" required
+                                               class="w-full px-2.5 py-2 rounded-xl border border-emerald-300 bg-white text-sm font-black text-emerald-700 focus:ring-2 focus:ring-emerald-500/30">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Harga/Pcs</label>
+                                        <input type="number" name="price_per_unit" x-model.number="sl.price_per_unit" min="0" required
+                                               class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Fee/Pcs</label>
+                                        <input type="number" name="fee_per_unit" x-model.number="sl.fee_per_unit" min="0" required
+                                               class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Tipe Voucher</label>
+                                        <input type="text" name="voucher_type" x-model="sl.voucher_type" required
+                                               class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Status Setoran</label>
+                                        <select name="status" x-model="sl.status" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+                                            <option value="deposited">✅ Sudah Disetor</option>
+                                            <option value="pending">⏳ Belum Disetor</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Tanggal</label>
+                                        <input type="date" name="sale_date" x-model="sl.sale_date" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Catatan</label>
+                                        <input type="text" name="notes" x-model="sl.notes" placeholder="Opsional" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs">
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between pt-2 border-t border-emerald-200/60">
+                                    <div class="text-xs">
+                                        <span class="text-slate-500">Bersih:</span>
+                                        <strong class="text-emerald-700 font-black"
+                                                x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(Math.max(0, ((sl.price_per_unit || 0) - (sl.fee_per_unit || 0)) * (sl.quantity_sold || 0)))"></strong>
+                                    </div>
+                                    <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">
+                                        Simpan
+                                    </button>
+                                </div>
+                            </form>
+
+                            <form :action="'{{ url('vouchers') }}/' + sl.id" method="POST" onsubmit="return confirm('Hapus catatan penjualan voucher ini?')" class="pt-1 border-t border-emerald-200/50 flex justify-end">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="text-[11px] font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1">
+                                    <i data-lucide="trash-2" class="w-3 h-3"></i>
+                                    <span>Hapus Catatan Ini</span>
+                                </button>
+                            </form>
+                        </div>
+                    </template>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Nama Penjual / Mitra / Warung *</label>
-                    <input type="text" name="name" x-model="editSellerForm.name" required
-                           class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+                <!-- TAB 2: EDIT PROFIL MITRA -->
+                <form x-show="editSellerTab === 'profile'" :action="'{{ url('vouchers/sellers') }}/' + editSellerForm.id" method="POST" class="space-y-4">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Desa Wilayah *</label>
+                        <select name="village_id" x-model="editSellerForm.village_id" required
+                                class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                            @foreach($voucherVillages as $v)
+                                <option value="{{ $v->id }}">{{ $v->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nama Penjual / Mitra / Warung *</label>
+                        <input type="text" name="name" x-model="editSellerForm.name" required
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nomor WhatsApp (Opsional)</label>
+                        <input type="text" name="phone" x-model="editSellerForm.phone" placeholder="0812xxxxxxxx"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Alamat / Lokasi Warung (Opsional)</label>
+                        <input type="text" name="address" x-model="editSellerForm.address"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Default Fee Penjual per Lembar (Rp)</label>
+                        <input type="number" name="default_fee_per_unit" x-model.number="editSellerForm.default_fee_per_unit" min="0"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                        <button type="button" @click="modalEditSellerOpen = false" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs">Batal</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-sm">Simpan Profil Mitra</button>
+                    </div>
+                </form>
+
+                <!-- TAB 3: EDIT ALOKASI STOK DIBERIKAN -->
+                <div x-show="editSellerTab === 'allocs'" class="space-y-3">
+                    <template x-if="editSellerAllocList.length === 0">
+                        <div class="p-6 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-2">
+                            <p class="text-xs font-bold text-slate-600">Belum ada pembagian stok diberikan untuk mitra ini pada periode ini.</p>
+                            <button type="button"
+                                    @click="modalEditSellerOpen = false; openAllocModal(editSellerForm.village_id, editSellerForm.id, editSellerForm.name)"
+                                    class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-xs">
+                                + Bagi Stok ke Penjual
+                            </button>
+                        </div>
+                    </template>
+
+                    <template x-for="alloc in editSellerAllocList" :key="alloc.id">
+                        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                            <form :action="'{{ url('vouchers/allocations') }}/' + alloc.id" method="POST" class="space-y-3">
+                                @csrf
+                                @method('PUT')
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Jenis Jatah</label>
+                                        <select name="allocation_type" x-model="alloc.allocation_type" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+                                            <option value="initial">Stok Awal / Lama</option>
+                                            <option value="additional">Voucher Tambahan</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tipe Voucher</label>
+                                        <input type="text" name="voucher_type" x-model="alloc.voucher_type" required class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Harga (Rp)</label>
+                                        <input type="number" name="price_per_unit" x-model.number="alloc.price_per_unit" min="0" required class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Diberikan</label>
+                                        <input type="number" name="quantity_given" x-model.number="alloc.quantity_given" min="1" required class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-black text-indigo-700">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Terjual</label>
+                                        <input type="number" name="quantity_sold" x-model.number="alloc.quantity_sold" min="0" required class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-black text-emerald-700">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tanggal</label>
+                                        <input type="date" name="allocation_date" x-model="alloc.allocation_date" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Catatan</label>
+                                        <input type="text" name="notes" x-model="alloc.notes" placeholder="Opsional" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs">
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between pt-1">
+                                    <span class="text-[11px] font-bold text-amber-700">
+                                        Sisa: <span x-text="Math.max(0, (alloc.quantity_given || 0) - (alloc.quantity_sold || 0))"></span> pcs
+                                    </span>
+                                    <button type="submit" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition">
+                                        Simpan
+                                    </button>
+                                </div>
+                            </form>
+
+                            <template x-if="alloc.quantity_sold == 0">
+                                <form :action="'{{ url('vouchers/allocations') }}/' + alloc.id" method="POST" onsubmit="return confirm('Batalkan & kembalikan alokasi stok ini ke sentral?')" class="pt-1 border-t border-slate-200/70 flex justify-end">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="text-[11px] font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1">
+                                        <i data-lucide="trash-2" class="w-3 h-3"></i>
+                                        <span>Hapus & Kembalikan ke Sentral</span>
+                                    </button>
+                                </form>
+                            </template>
+                        </div>
+                    </template>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Nomor WhatsApp (Opsional)</label>
-                    <input type="text" name="phone" x-model="editSellerForm.phone" placeholder="0812xxxxxxxx"
-                           class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Alamat / Lokasi Warung (Opsional)</label>
-                    <input type="text" name="address" x-model="editSellerForm.address"
-                           class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Default Fee Penjual per Lembar (Rp)</label>
-                    <input type="number" name="default_fee_per_unit" x-model.number="editSellerForm.default_fee_per_unit" min="0"
-                           class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
-                </div>
-
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                    <button type="button" @click="modalEditSellerOpen = false" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs">Batal</button>
-                    <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-sm">Simpan Perubahan</button>
-                </div>
-            </form>
+            </div>
         </div>
     </div>
 
@@ -1754,6 +1975,7 @@ function vouchersPage() {
             notes: '',
         },
 
+        editSellerTab: 'sales',
         editSellerForm: {
             id: '',
             village_id: '',
@@ -1762,6 +1984,8 @@ function vouchersPage() {
             address: '',
             default_fee_per_unit: 1000,
         },
+        editSellerSalesList: [],
+        editSellerAllocList: [],
 
         manageAllocSellerName: '',
         manageAllocList: [],
@@ -1829,8 +2053,11 @@ function vouchersPage() {
             if (window.lucide) setTimeout(() => window.lucide.createIcons(), 50);
         },
 
-        openEditSellerModal(seller) {
+        openEditSellerModal(seller, sales = [], allocs = []) {
             this.editSellerForm = { ...seller };
+            this.editSellerSalesList = (sales || []).map(sl => ({ ...sl }));
+            this.editSellerAllocList = (allocs || []).map(a => ({ ...a }));
+            this.editSellerTab = this.editSellerSalesList.length > 0 ? 'sales' : 'profile';
             this.modalEditSellerOpen = true;
             if (window.lucide) setTimeout(() => window.lucide.createIcons(), 50);
         },
