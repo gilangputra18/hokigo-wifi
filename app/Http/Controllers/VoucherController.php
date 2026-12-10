@@ -10,6 +10,7 @@ use App\Models\VoucherSeller;
 use App\Models\VoucherStock;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class VoucherController extends Controller
 {
@@ -66,6 +67,7 @@ class VoucherController extends Controller
                 // Allocations for this seller in this period
                 $allocations = VoucherAllocation::where('voucher_seller_id', $s->id)
                     ->where('period', $currentPeriod)
+                    ->orderBy('id', 'asc')
                     ->get();
 
                 $initialAllocs = $allocations->filter(fn($a) => ($a->allocation_type ?? 'initial') === 'initial');
@@ -217,6 +219,7 @@ class VoucherController extends Controller
                     'sales_count' => $sellerSales->count(),
                     'percentage' => $percentage,
                     'types_breakdown' => $typesBreakdown,
+                    'allocations' => $allocations,
                 ];
             }
 
@@ -336,6 +339,34 @@ class VoucherController extends Controller
     }
 
     /**
+     * Update a Central Stock Drop.
+     */
+    public function updateStock(Request $request, VoucherStock $stock)
+    {
+        $validated = $request->validate([
+            'village_id' => ['required', 'exists:villages,id'],
+            'period' => ['required', 'string', 'max:7'],
+            'voucher_type' => ['required', 'string', 'max:100'],
+            'price_per_unit' => ['required', 'numeric', 'min:0'],
+            'initial_stock' => ['required', 'integer', 'min:' . max(1, (int) $stock->allocated_stock)],
+            'notes' => ['nullable', 'string'],
+        ], [
+            'initial_stock.min' => "Jumlah stok sentral minimal {$stock->allocated_stock} pcs karena sudah terbagi ke penjual.",
+        ]);
+
+        $stock->update([
+            'village_id' => $validated['village_id'],
+            'period' => $validated['period'],
+            'voucher_type' => $validated['voucher_type'],
+            'price_per_unit' => $validated['price_per_unit'],
+            'initial_stock' => (int) $validated['initial_stock'],
+            'notes' => $validated['notes'] ?? null,
+        ]);
+
+        return back()->with('success', "Data drop stok sentral ({$stock->voucher_type} - {$stock->initial_stock} pcs) berhasil diperbarui!");
+    }
+
+    /**
      * Destroy a Central Stock Drop.
      */
     public function destroyStock(VoucherStock $stock)
@@ -380,6 +411,56 @@ class VoucherController extends Controller
         );
 
         return back()->with('success', "Mitra penjual {$seller->name} di {$village->name} berhasil disimpan!");
+    }
+
+    /**
+     * Update an existing Voucher Seller / Reseller.
+     */
+    public function updateSeller(Request $request, VoucherSeller $seller)
+    {
+        $validated = $request->validate([
+            'village_id' => ['required', 'exists:villages,id'],
+            'name' => ['required', 'string', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:25'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'default_fee_per_unit' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $oldName = $seller->name;
+        $newName = trim($validated['name']);
+
+        DB::transaction(function () use ($seller, $validated, $oldName, $newName) {
+            $seller->update([
+                'village_id' => $validated['village_id'],
+                'name' => $newName,
+                'phone' => $validated['phone'] ?? null,
+                'address' => $validated['address'] ?? null,
+                'default_fee_per_unit' => $validated['default_fee_per_unit'] ?? 1000,
+            ]);
+
+            // Keep related sales & allocations synced with updated seller info
+            VoucherAllocation::where('voucher_seller_id', $seller->id)
+                ->update(['village_id' => $validated['village_id']]);
+
+            VoucherSale::where('voucher_seller_id', $seller->id)
+                ->update([
+                    'village_id' => $validated['village_id'],
+                    'seller_name' => $newName,
+                    'seller_phone' => $validated['phone'] ?? null,
+                ]);
+
+            if ($oldName !== $newName) {
+                VoucherSale::whereNull('voucher_seller_id')
+                    ->where('village_id', $validated['village_id'])
+                    ->where('seller_name', $oldName)
+                    ->update([
+                        'voucher_seller_id' => $seller->id,
+                        'seller_name' => $newName,
+                    ]);
+            }
+        });
+
+        return back()->with('success', "Data mitra penjual {$newName} berhasil diperbarui!");
     }
 
     /**
@@ -470,6 +551,49 @@ class VoucherController extends Controller
 
         $typeLabel = $allocationType === 'additional' ? 'Voucher Tambahan' : 'Stok Awal/Lama';
         return back()->with('success', "Berhasil mencatat {$typeLabel} sebanyak {$qtyGiven} pcs ({$allocation->voucher_type}) untuk {$sellerName} di {$village->name}!");
+    }
+
+    /**
+     * Update a stock allocation to a seller (adjusts central allocated_stock safely).
+     */
+    public function updateAllocation(Request $request, VoucherAllocation $allocation)
+    {
+        $validated = $request->validate([
+            'allocation_type' => ['required', 'in:initial,additional'],
+            'voucher_type' => ['required', 'string', 'max:100'],
+            'price_per_unit' => ['required', 'numeric', 'min:0'],
+            'quantity_given' => ['required', 'integer', 'min:1'],
+            'quantity_sold' => ['required', 'integer', 'min:0'],
+            'allocation_date' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string'],
+        ]);
+
+        $newGiven = (int) $validated['quantity_given'];
+        $newSold = min((int) $validated['quantity_sold'], $newGiven);
+        $diffGiven = $newGiven - (int) $allocation->quantity_given;
+
+        DB::transaction(function () use ($allocation, $validated, $newGiven, $newSold, $diffGiven) {
+            if ($allocation->stock && $diffGiven !== 0) {
+                if ($diffGiven > 0) {
+                    $allocation->stock->increment('allocated_stock', $diffGiven);
+                } else {
+                    $allocation->stock->decrement('allocated_stock', min(abs($diffGiven), (int) $allocation->stock->allocated_stock));
+                }
+            }
+
+            $allocation->update([
+                'allocation_type' => $validated['allocation_type'],
+                'voucher_type' => $validated['voucher_type'],
+                'price_per_unit' => $validated['price_per_unit'],
+                'quantity_given' => $newGiven,
+                'quantity_sold' => $newSold,
+                'allocation_date' => $validated['allocation_date'] ?? $allocation->allocation_date,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+        });
+
+        $sellerName = $allocation->seller?->name ?? 'Penjual';
+        return back()->with('success', "Alokasi stok {$sellerName} ({$allocation->voucher_type}: {$newGiven} pcs) berhasil diperbarui!");
     }
 
     /**
@@ -623,21 +747,136 @@ class VoucherController extends Controller
 
         // If marked deposited directly, record income in financial transactions
         if ($sale->status === 'deposited' && $netAmount > 0) {
-            $code = 'VCR-' . Carbon::now()->format('Ymd') . '-' . rand(100, 999);
-            FinancialTransaction::create([
-                'transaction_code' => $code,
-                'type' => 'income',
-                'category' => 'Voucher Hotspot',
-                'amount' => $netAmount,
-                'transaction_date' => $sale->sale_date ?? Carbon::now()->toDateString(),
-                'payment_method' => 'tunai',
-                'description' => "Setoran voucher {$sale->voucher_type} ({$qty} pcs) dari {$sale->seller_name}",
-                'user_id' => auth()->id(),
-            ]);
+            FinancialTransaction::updateOrCreate(
+                ['transaction_code' => 'VCR-SALE-' . $sale->id],
+                [
+                    'type' => 'income',
+                    'category' => 'Voucher Hotspot',
+                    'amount' => $netAmount,
+                    'transaction_date' => $sale->sale_date ?? Carbon::now()->toDateString(),
+                    'payment_method' => 'tunai',
+                    'description' => "Setoran voucher {$sale->voucher_type} ({$qty} pcs) dari {$sale->seller_name}",
+                    'user_id' => auth()->id(),
+                ]
+            );
         }
 
         $stockInfo = $remainingInHand !== null ? " (Sisa stok di tangan penjual: {$remainingInHand} pcs)" : "";
         return back()->with('success', "Rekap penjualan {$qty} pcs voucher {$sale->seller_name} berhasil dicatat! Laba Bersih: Rp " . number_format($netAmount, 0, ',', '.') . $stockInfo);
+    }
+
+    /**
+     * Update an existing voucher sales record & sync allocation + finance transaction.
+     */
+    public function update(Request $request, VoucherSale $voucher)
+    {
+        $validated = $request->validate([
+            'village_id' => ['nullable', 'exists:villages,id'],
+            'voucher_seller_id' => ['nullable', 'exists:voucher_sellers,id'],
+            'seller_name' => ['required', 'string', 'max:150'],
+            'seller_phone' => ['nullable', 'string', 'max:25'],
+            'period' => ['required', 'string', 'max:7'],
+            'voucher_type' => ['required', 'string', 'max:100'],
+            'price_per_unit' => ['required', 'numeric', 'min:0'],
+            'quantity_sold' => ['required', 'integer', 'min:1'],
+            'fee_per_unit' => ['nullable', 'numeric', 'min:0'],
+            'status' => ['required', 'in:deposited,pending'],
+            'sale_date' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string'],
+        ]);
+
+        $qty = (int) $validated['quantity_sold'];
+        $price = (float) $validated['price_per_unit'];
+        $totalGross = $qty * $price;
+        $feePerUnit = (float) ($validated['fee_per_unit'] ?? 0);
+        $totalFee = $qty * $feePerUnit;
+        $netAmount = max(0, $totalGross - $totalFee);
+
+        $oldQty = (int) $voucher->quantity_sold;
+        $oldNet = (float) $voucher->net_amount;
+        $oldDesc = "Setoran voucher {$voucher->voucher_type} ({$oldQty} pcs) dari {$voucher->seller_name}";
+
+        DB::transaction(function () use ($voucher, $validated, $qty, $price, $totalGross, $feePerUnit, $totalFee, $netAmount, $oldQty, $oldNet, $oldDesc) {
+            // Adjust linked allocation quantity_sold if quantity changed
+            if ($voucher->voucher_allocation_id && $voucher->allocation && $qty !== $oldQty) {
+                $diff = $qty - $oldQty;
+                if ($diff > 0) {
+                    $avail = max(0, $voucher->allocation->quantity_given - $voucher->allocation->quantity_sold);
+                    $voucher->allocation->increment('quantity_sold', min($diff, $avail));
+                } else {
+                    $voucher->allocation->decrement('quantity_sold', min(abs($diff), $voucher->allocation->quantity_sold));
+                }
+            }
+
+            $sellerId = $validated['voucher_seller_id'] ?? $voucher->voucher_seller_id;
+            if (!$sellerId && !empty($validated['village_id']) && !empty($validated['seller_name'])) {
+                $seller = VoucherSeller::firstOrCreate(
+                    [
+                        'village_id' => $validated['village_id'],
+                        'name' => trim($validated['seller_name']),
+                    ],
+                    [
+                        'phone' => $validated['seller_phone'] ?? null,
+                        'default_fee_per_unit' => $feePerUnit > 0 ? $feePerUnit : 1000,
+                        'is_active' => true,
+                        'created_by' => auth()->id(),
+                    ]
+                );
+                $sellerId = $seller->id;
+            }
+
+            $voucher->update([
+                'village_id' => $validated['village_id'] ?? null,
+                'voucher_seller_id' => $sellerId,
+                'seller_name' => trim($validated['seller_name']),
+                'seller_phone' => $validated['seller_phone'] ?? null,
+                'period' => $validated['period'],
+                'voucher_type' => $validated['voucher_type'],
+                'price_per_unit' => $price,
+                'quantity_sold' => $qty,
+                'total_gross_amount' => $totalGross,
+                'fee_per_unit' => $feePerUnit,
+                'total_seller_fee' => $totalFee,
+                'net_amount' => $netAmount,
+                'status' => $validated['status'],
+                'sale_date' => $validated['sale_date'] ?? $voucher->sale_date,
+                'deposited_at' => $validated['status'] === 'deposited' ? ($voucher->deposited_at ?? Carbon::now()) : null,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            // Sync financial transaction
+            $existingTx = FinancialTransaction::where('transaction_code', 'VCR-SALE-' . $voucher->id)->first();
+            if (!$existingTx) {
+                $existingTx = FinancialTransaction::where('type', 'income')
+                    ->where('category', 'Voucher Hotspot')
+                    ->where('description', $oldDesc)
+                    ->where('amount', $oldNet)
+                    ->first();
+            }
+
+            if ($voucher->status === 'deposited' && $netAmount > 0) {
+                $txData = [
+                    'transaction_code' => 'VCR-SALE-' . $voucher->id,
+                    'type' => 'income',
+                    'category' => 'Voucher Hotspot',
+                    'amount' => $netAmount,
+                    'transaction_date' => $voucher->sale_date ?? Carbon::now()->toDateString(),
+                    'payment_method' => 'tunai',
+                    'description' => "Setoran voucher {$voucher->voucher_type} ({$qty} pcs) dari {$voucher->seller_name}",
+                    'user_id' => auth()->id(),
+                ];
+
+                if ($existingTx) {
+                    $existingTx->update($txData);
+                } else {
+                    FinancialTransaction::create($txData);
+                }
+            } elseif ($existingTx) {
+                $existingTx->delete();
+            }
+        });
+
+        return back()->with('success', "Catatan penjualan {$voucher->seller_name} ({$qty} pcs) berhasil diperbarui!");
     }
 
     public function markDeposited(VoucherSale $voucher)
@@ -653,17 +892,18 @@ class VoucherController extends Controller
 
         // Record income transaction
         if ($voucher->net_amount > 0) {
-            $code = 'VCR-' . Carbon::now()->format('Ymd') . '-' . rand(100, 999);
-            FinancialTransaction::create([
-                'transaction_code' => $code,
-                'type' => 'income',
-                'category' => 'Voucher Hotspot',
-                'amount' => $voucher->net_amount,
-                'transaction_date' => Carbon::now()->toDateString(),
-                'payment_method' => 'tunai',
-                'description' => "Setoran voucher {$voucher->voucher_type} ({$voucher->quantity_sold} pcs) dari {$voucher->seller_name}",
-                'user_id' => auth()->id(),
-            ]);
+            FinancialTransaction::updateOrCreate(
+                ['transaction_code' => 'VCR-SALE-' . $voucher->id],
+                [
+                    'type' => 'income',
+                    'category' => 'Voucher Hotspot',
+                    'amount' => $voucher->net_amount,
+                    'transaction_date' => Carbon::now()->toDateString(),
+                    'payment_method' => 'tunai',
+                    'description' => "Setoran voucher {$voucher->voucher_type} ({$voucher->quantity_sold} pcs) dari {$voucher->seller_name}",
+                    'user_id' => auth()->id(),
+                ]
+            );
         }
 
         return back()->with('success', "Setoran voucher {$voucher->seller_name} sebesar Rp " . number_format($voucher->net_amount, 0, ',', '.') . " berhasil diterima!");
@@ -673,10 +913,24 @@ class VoucherController extends Controller
     {
         $seller = $voucher->seller_name;
         $qty = $voucher->quantity_sold;
+        $oldDesc = "Setoran voucher {$voucher->voucher_type} ({$qty} pcs) dari {$seller}";
 
         // Restore allocation if linked
         if ($voucher->voucher_allocation_id && $voucher->allocation) {
             $voucher->allocation->decrement('quantity_sold', min($qty, $voucher->allocation->quantity_sold));
+        }
+
+        // Remove linked financial transaction if any
+        $tx = FinancialTransaction::where('transaction_code', 'VCR-SALE-' . $voucher->id)->first();
+        if (!$tx) {
+            $tx = FinancialTransaction::where('type', 'income')
+                ->where('category', 'Voucher Hotspot')
+                ->where('description', $oldDesc)
+                ->where('amount', $voucher->net_amount)
+                ->first();
+        }
+        if ($tx) {
+            $tx->delete();
         }
 
         $voucher->delete();
