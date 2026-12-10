@@ -319,7 +319,7 @@
                                         $salesPayload = $sData['sales']->map(fn($sl) => [
                                             'id' => $sl->id,
                                             'village_id' => $sl->village_id ?? $v->id,
-                                            'voucher_seller_id' => $sl->voucher_seller_id ?? $s->id,
+                                            'voucher_seller_id' => $s->id,
                                             'seller_name' => $sl->seller_name,
                                             'seller_phone' => $sl->seller_phone ?? '',
                                             'period' => $sl->period,
@@ -629,7 +629,7 @@
                                                         $salesPayload = $sData['sales']->map(fn($sl) => [
                                                             'id' => $sl->id,
                                                             'village_id' => $sl->village_id ?? $v->id,
-                                                            'voucher_seller_id' => $sl->voucher_seller_id ?? $s->id,
+                                                            'voucher_seller_id' => $s->id,
                                                             'seller_name' => $sl->seller_name,
                                                             'seller_phone' => $sl->seller_phone ?? '',
                                                             'period' => $sl->period,
@@ -1053,7 +1053,7 @@
                     </div>
 
                     <div x-show="!allocForm.new_seller">
-                        <select name="voucher_seller_id" x-model="allocForm.seller_id" :required="!allocForm.new_seller"
+                        <select name="voucher_seller_id" x-model="allocForm.seller_id" :required="!allocForm.new_seller" :disabled="allocForm.new_seller"
                                 class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
                             <option value="">-- Pilih Penjual di Desa Ini --</option>
                             @foreach($voucherVillages as $v)

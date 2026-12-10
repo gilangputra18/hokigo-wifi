@@ -531,7 +531,7 @@ class VoucherController extends Controller
     {
         $validated = $request->validate([
             'village_id' => ['required', 'exists:villages,id'],
-            'voucher_seller_id' => ['required_without:new_seller_name', 'nullable', 'exists:voucher_sellers,id'],
+            'voucher_seller_id' => ['required_without:new_seller_name', 'nullable', 'integer'],
             'new_seller_name' => ['nullable', 'string', 'max:150'],
             'period' => ['required', 'string', 'max:7'],
             'allocation_type' => ['nullable', 'in:initial,additional'],
@@ -563,7 +563,10 @@ class VoucherController extends Controller
             $sellerId = $seller->id;
             $sellerName = $seller->name;
         } else {
-            $seller = VoucherSeller::findOrFail($validated['voucher_seller_id']);
+            $seller = VoucherSeller::find($validated['voucher_seller_id']);
+            if (!$seller) {
+                return back()->withErrors(['voucher_seller_id' => 'Mitra penjual yang dipilih tidak ditemukan. Silakan pilih ulang mitra penjual.']);
+            }
             $sellerId = $seller->id;
             $sellerName = $seller->name;
         }
@@ -673,7 +676,7 @@ class VoucherController extends Controller
     {
         $validated = $request->validate([
             'village_id' => ['nullable', 'exists:villages,id'],
-            'voucher_seller_id' => ['nullable', 'exists:voucher_sellers,id'],
+            'voucher_seller_id' => ['nullable', 'integer'],
             'seller_name' => ['required', 'string', 'max:150'],
             'seller_phone' => ['nullable', 'string', 'max:25'],
             'period' => ['required', 'string', 'max:7'],
@@ -701,8 +704,10 @@ class VoucherController extends Controller
 
         $netAmount = max(0, $totalGross - $totalFee);
 
-        // Resolve or create seller
-        $sellerId = $validated['voucher_seller_id'] ?? null;
+        // Resolve or create seller (abaikan ID lama jika mitra sudah pernah dihapus)
+        $sellerId = !empty($validated['voucher_seller_id']) && VoucherSeller::whereKey($validated['voucher_seller_id'])->exists()
+            ? (int) $validated['voucher_seller_id']
+            : null;
         if (!$sellerId && !empty($validated['village_id']) && !empty($validated['seller_name'])) {
             $seller = VoucherSeller::firstOrCreate(
                 [
@@ -822,7 +827,7 @@ class VoucherController extends Controller
     {
         $validated = $request->validate([
             'village_id' => ['nullable', 'exists:villages,id'],
-            'voucher_seller_id' => ['nullable', 'exists:voucher_sellers,id'],
+            'voucher_seller_id' => ['nullable', 'integer'],
             'seller_name' => ['required', 'string', 'max:150'],
             'seller_phone' => ['nullable', 'string', 'max:25'],
             'period' => ['required', 'string', 'max:7'],
@@ -909,7 +914,10 @@ class VoucherController extends Controller
                 }
             }
 
-            $sellerId = $validated['voucher_seller_id'] ?? $voucher->voucher_seller_id;
+            $candidateSellerId = $validated['voucher_seller_id'] ?? $voucher->voucher_seller_id;
+            $sellerId = ($candidateSellerId && VoucherSeller::whereKey($candidateSellerId)->exists())
+                ? (int) $candidateSellerId
+                : null;
             if (!$sellerId && !empty($validated['village_id']) && !empty($validated['seller_name'])) {
                 $seller = VoucherSeller::firstOrCreate(
                     [
