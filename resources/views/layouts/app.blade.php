@@ -45,9 +45,6 @@
     <!-- Lucide Icons (Local Edge CDN Cached) -->
     <script defer src="{{ asset('js/lucide.min.js') }}"></script>
 
-    <!-- Instant Page Transition Prefetcher (Instant 0ms Clicks) -->
-    <script defer src="{{ asset('js/instantpage.min.js') }}"></script>
-
     @stack('styles')
 
     <style>
@@ -75,6 +72,20 @@
             width: 0%;
             opacity: 0;
         }
+        /* Sleek dark scrollbar for fixed sidebar */
+        .sidebar-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .sidebar-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .sidebar-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.25);
+            border-radius: 9999px;
+        }
+        .sidebar-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.45);
+        }
     </style>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex" x-data="{ sidebarOpen: false, profileModalOpen: false, showProfilePassword: false, mobileMenuOpen: false }">
@@ -86,12 +97,12 @@
     <div x-show="sidebarOpen" x-cloak @click="sidebarOpen = false" 
          class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden transition-opacity"></div>
 
-    <!-- Sidebar Navigation -->
+    <!-- Sidebar Navigation (Tetap Diam / Fixed saat scroll ke bawah) -->
     <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-           class="fixed inset-y-0 left-0 z-50 w-64 bg-brand-dark text-white flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 border-r border-slate-800">
+           class="fixed inset-y-0 left-0 z-50 w-64 h-dvh bg-brand-dark text-white flex flex-col transition-transform duration-200 ease-in-out lg:translate-x-0 border-r border-slate-800">
         
         <!-- Sidebar Brand / Logo Header -->
-        <div class="h-20 flex items-center justify-between px-6 border-b border-white/10 gap-3">
+        <div class="h-20 shrink-0 flex items-center justify-between px-6 border-b border-white/10 gap-3">
             <div class="flex items-center gap-3 min-w-0">
                 <img src="{{ asset('images/logo.png') }}" alt="Hokigo Logo" class="h-10 w-auto rounded-lg shadow-sm bg-black/30 p-1 shrink-0">
                 <div class="flex flex-col truncate">
@@ -109,7 +120,7 @@
         </div>
 
         <!-- Current User Role Quick Badge -->
-        <div class="px-6 py-3 bg-white/5 border-b border-white/5 flex items-center justify-between">
+        <div class="px-6 py-3 shrink-0 bg-white/5 border-b border-white/5 flex items-center justify-between">
             <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-7 h-7 rounded-lg bg-brand-blue text-white flex-shrink-0 flex items-center justify-center font-bold text-xs overflow-hidden border border-white/10">
                     @if(auth()->user()->avatar)
@@ -132,7 +143,7 @@
         </div>
 
         <!-- Sidebar Menu Links -->
-        <nav class="flex-1 overflow-y-auto px-4 py-5 space-y-1.5">
+        <nav class="flex-1 overflow-y-auto sidebar-scroll px-4 py-5 space-y-1.5">
             <div class="px-2 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
                 {{ auth()->user()->isTeknisi() ? 'Menu Teknisi' : 'Menu Utama' }}
             </div>
@@ -275,7 +286,7 @@
         </nav>
 
         <!-- Sidebar Footer / Logout -->
-        <div class="p-4 border-t border-white/10">
+        <div class="p-4 shrink-0 border-t border-white/10">
             <form action="{{ route('logout') }}" method="POST">
                 @csrf
                 <button type="submit" class="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-rose-300 hover:bg-rose-500/10 hover:text-rose-200 border border-rose-500/20 transition-all">
@@ -287,7 +298,7 @@
     </aside>
 
     <!-- Main Content Area -->
-    <div class="flex-1 flex flex-col min-w-0 min-h-screen">
+    <div class="flex-1 flex flex-col min-w-0 min-h-screen lg:pl-64">
         
         <!-- Top Navbar -->
         <header class="min-h-14 sm:min-h-16 lg:min-h-20 py-1.5 sm:py-0 bg-white border-b border-slate-200/80 sticky top-0 z-20 flex items-center justify-between px-3 sm:px-6 lg:px-8 shadow-xs" style="padding-top: max(6px, env(safe-area-inset-top, 0px));">
